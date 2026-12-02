@@ -1,0 +1,78 @@
+{
+  "protocol": "2026-07-28",
+  "tools": [
+    {
+      "name": "get_order_status",
+      "description": "Return the current status of a TechNova order the caller is authorized to view.",
+      "scope": "tools.read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "pattern": "^ORD-[0-9]{5}$"
+          }
+        },
+        "required": ["order_id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {"type": "string"},
+          "status": {
+            "type": "string",
+            "enum": ["placed", "processing", "shipped", "delivered", "cancelled"]
+          },
+          "region": {"type": "string", "enum": ["west", "east"]},
+          "placed_at": {"type": "string", "format": "date-time"},
+          "last_updated": {"type": "string", "format": "date-time"},
+          "cancelled_by": {"type": ["string", "null"]},
+          "cancelled_at": {"type": ["string", "null"], "format": "date-time"}
+        },
+        "required": [
+          "order_id",
+          "status",
+          "region",
+          "placed_at",
+          "last_updated",
+          "cancelled_by",
+          "cancelled_at"
+        ]
+      },
+      "toolErrors": ["not_authorized_for_record", "order_not_found", "invalid_arguments"]
+    },
+    {
+      "name": "cancel_order",
+      "description": "Cancel a TechNova order the caller is authorized to cancel.",
+      "scope": "tools.write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "pattern": "^ORD-[0-9]{5}$"
+          }
+        },
+        "required": ["order_id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {"type": "string"},
+          "status": {"type": "string", "enum": ["cancelled"]},
+          "cancelled_by": {"type": "string"},
+          "cancelled_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["order_id", "status", "cancelled_by", "cancelled_at"]
+      },
+      "toolErrors": [
+        "not_authorized_for_record",
+        "not_cancellable",
+        "order_not_found",
+        "invalid_arguments"
+      ]
+    }
+  ]
+}

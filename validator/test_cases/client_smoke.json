@@ -1,0 +1,52 @@
+[
+  {
+    "id": "discover",
+    "args": ["--discover"],
+    "token": true,
+    "mode": "success",
+    "exit_code": 0,
+    "stdout": "RESULT discovered=get_order_status,cancel_order",
+    "require_bearer": true,
+    "request": {"method": "tools/list"}
+  },
+  {
+    "id": "read",
+    "args": ["--tool", "get_order_status", "--order-id", "ORD-10042"],
+    "token": true,
+    "mode": "success",
+    "exit_code": 0,
+    "stdout": "RESULT status=placed order_id=ORD-10042",
+    "require_bearer": true,
+    "request": {"method": "tools/call", "tool": "get_order_status", "order_id": "ORD-10042"}
+  },
+  {
+    "id": "cancel-tool-error",
+    "args": ["--tool", "cancel_order", "--order-id", "ORD-10043"],
+    "token": true,
+    "mode": "success",
+    "exit_code": 5,
+    "stdout": "ERROR kind=tool_error code=not_cancellable",
+    "require_bearer": true,
+    "request": {"method": "tools/call", "tool": "cancel_order", "order_id": "ORD-10043"}
+  },
+  {
+    "id": "missing-token",
+    "args": ["--tool", "get_order_status", "--order-id", "ORD-10042"],
+    "token": false,
+    "mode": "success",
+    "exit_code": 3,
+    "stdout": "ERROR kind=unauthorized",
+    "require_bearer": false,
+    "request": {"method": "tools/call", "tool": "get_order_status", "order_id": "ORD-10042"}
+  },
+  {
+    "id": "forbidden",
+    "args": ["--tool", "cancel_order", "--order-id", "ORD-10042"],
+    "token": true,
+    "mode": "forbidden",
+    "exit_code": 4,
+    "stdout": "ERROR kind=forbidden",
+    "require_bearer": true,
+    "request": {"method": "tools/call", "tool": "cancel_order", "order_id": "ORD-10042"}
+  }
+]

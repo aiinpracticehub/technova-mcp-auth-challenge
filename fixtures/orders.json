@@ -1,0 +1,47 @@
+[
+  {
+    "order_id": "ORD-10042",
+    "region": "west",
+    "status": "placed",
+    "placed_at": "2026-11-20T14:03:00Z",
+    "last_updated": "2026-11-20T14:03:00Z",
+    "cancelled_by": null,
+    "cancelled_at": null
+  },
+  {
+    "order_id": "ORD-10043",
+    "region": "west",
+    "status": "shipped",
+    "placed_at": "2026-11-18T09:10:00Z",
+    "last_updated": "2026-11-21T12:00:00Z",
+    "cancelled_by": null,
+    "cancelled_at": null
+  },
+  {
+    "order_id": "ORD-10044",
+    "region": "east",
+    "status": "processing",
+    "placed_at": "2026-11-22T16:30:00Z",
+    "last_updated": "2026-11-22T16:30:00Z",
+    "cancelled_by": null,
+    "cancelled_at": null
+  },
+  {
+    "order_id": "ORD-10045",
+    "region": "east",
+    "status": "delivered",
+    "placed_at": "2026-11-10T08:00:00Z",
+    "last_updated": "2026-11-19T17:45:00Z",
+    "cancelled_by": null,
+    "cancelled_at": null
+  },
+  {
+    "order_id": "ORD-10046",
+    "region": "west",
+    "status": "cancelled",
+    "placed_at": "2026-11-15T11:00:00Z",
+    "last_updated": "2026-11-16T10:20:00Z",
+    "cancelled_by": "emp-200",
+    "cancelled_at": "2026-11-16T10:20:00Z"
+  }
+]

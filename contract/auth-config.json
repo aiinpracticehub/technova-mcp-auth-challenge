@@ -1,0 +1,13 @@
+{
+  "issuer": "https://auth.technova.local/",
+  "audience": "http://127.0.0.1:8000/mcp",
+  "algorithms": ["RS256"],
+  "public_key_file": "contract/public_key.pem",
+  "required_claims": ["iss", "aud", "sub", "exp", "iat"],
+  "leeway_seconds": 0,
+  "realm": "technova-order-assistant",
+  "tool_scopes": {
+    "get_order_status": "tools.read",
+    "cancel_order": "tools.write"
+  }
+}

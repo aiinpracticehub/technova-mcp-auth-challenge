@@ -1,0 +1,37 @@
+[
+  {
+    "sub": "emp-001",
+    "name": "Dana Okafor",
+    "role": "Employee (no access)",
+    "scope": "",
+    "region": null
+  },
+  {
+    "sub": "emp-100",
+    "name": "Alex Rivera",
+    "role": "Associate",
+    "scope": "tools.read",
+    "region": "west"
+  },
+  {
+    "sub": "emp-101",
+    "name": "Priya Shah",
+    "role": "Associate",
+    "scope": "tools.read",
+    "region": "east"
+  },
+  {
+    "sub": "emp-200",
+    "name": "Sam Carter",
+    "role": "Supervisor",
+    "scope": "tools.read tools.write",
+    "region": "west"
+  },
+  {
+    "sub": "emp-201",
+    "name": "Lee Gomez",
+    "role": "Supervisor",
+    "scope": "tools.read tools.write",
+    "region": "east"
+  }
+]
