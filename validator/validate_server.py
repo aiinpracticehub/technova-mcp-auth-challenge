@@ -11,6 +11,7 @@ import asyncio
 import json
 import sys
 import time
+import urllib.parse
 from typing import Any
 
 from grading import (
@@ -263,6 +264,19 @@ async def run_cases(cases: list[dict[str, Any]], endpoint: str, *, check_canonic
     return 0
 
 
+def require_loopback(endpoint: str) -> str:
+    """Accept only an HTTP server on this machine. The validator must not call a remote host."""
+    parsed = urllib.parse.urlparse(endpoint)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "http" or host not in {"127.0.0.1", "localhost"} or parsed.username or parsed.password:
+        print(
+            "The validator only connects to a server on this machine (http://127.0.0.1 or http://localhost).",
+            file=sys.stderr,
+        )
+        return ""
+    return endpoint
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Grade a TechNova MCP server without resetting it.")
     group = parser.add_mutually_exclusive_group(required=True)
@@ -270,12 +284,15 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--all", action="store_true")
     parser.add_argument("--endpoint", default="http://127.0.0.1:8000/mcp")
     args = parser.parse_args(argv)
+    endpoint = require_loopback(args.endpoint)
+    if not endpoint:
+        return 2
     if args.checkpoint == 1:
-        return asyncio.run(run_checkpoint_one(args.endpoint))
+        return asyncio.run(run_checkpoint_one(endpoint))
     mode = "all" if args.all else str(args.checkpoint)
     cases = selected_cases(mode)
     check_canonical = bool(args.all or args.checkpoint == 4)
-    return asyncio.run(run_cases(cases, args.endpoint, check_canonical=check_canonical))
+    return asyncio.run(run_cases(cases, endpoint, check_canonical=check_canonical))
 
 
 if __name__ == "__main__":

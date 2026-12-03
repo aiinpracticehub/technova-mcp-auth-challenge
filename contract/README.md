@@ -1,9 +1,9 @@
 # Contract files
 
-These files are the machine-readable auth settings, tool schemas, and the public test key: `auth-config.json`, `tool-schemas.json`, and `public_key.pem`.
+These files are the machine-readable auth settings and tool schemas: `auth-config.json` and `tool-schemas.json`.
 
 Read them from the server. `CONTRACT.md` is the specification.
 
-PUBLICLY KNOWN LOCALHOST-ONLY TEST CREDENTIAL. UNSUITABLE FOR PRODUCTION.
+The first run of the test token generator writes `public_key.pem` in this directory. The server uses that public key to verify tokens. It cannot sign them. The matching private key stays on the machine that created it, under `minter/keys/`, and is not part of this repository.
 
-`public_key.pem` verifies tokens. It cannot sign them. The matching private key is in `minter/keys/`.
+LOCALHOST-ONLY TEST CREDENTIAL. UNSUITABLE FOR PRODUCTION.

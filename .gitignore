@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 token.txt
 *.token
+minter/keys/*.pem
+contract/public_key.pem

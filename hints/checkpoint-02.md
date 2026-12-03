@@ -8,7 +8,7 @@ A token is proof that the caller authenticated, not proof that the caller may us
 
 ## Hint 2: where to investigate
 
-`contract/auth-config.json` lists the issuer, audience, algorithm, required claims, leeway, and realm. `CONTRACT.md` separates a missing credential from an invalid token. Mint a good token and a rogue token and compare them before you change the server.
+`contract/auth-config.json` lists the issuer, audience, algorithm, required claims, leeway, and realm. `CONTRACT.md` separates a missing credential from an invalid token. The validator sends a valid token and tokens that should be refused, including one signed by a different key. Your server must accept the valid token and refuse the others.
 
 ## Hint 3: implementation technique
 

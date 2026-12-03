@@ -21,7 +21,7 @@ You also need an official MCP SDK for your server language. You do not need a cl
 
 ## Setup
 
-The test keys are already in this repository.
+The first mint creates a localhost-only test signing key on this machine and writes the matching public key to `contract/public_key.pem`. Those files are not part of the repository. Do not commit them.
 
 Windows (PowerShell):
 
@@ -41,7 +41,7 @@ python3.12 -m venv .venv
 
 Minting prints a token. Do not commit `token.txt`. Decoding it shows `sub`, `scope`, `region`, `iss`, `aud`, `exp`, and `iat`. Your server still has to verify the signature.
 
-Test signing keys are publicly known, localhost-only credentials and are unsuitable for production.
+The test signing key is a localhost-only credential and is unsuitable for production. Run the server on your own machine only.
 
 ## Run the validator
 
