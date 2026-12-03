@@ -7,8 +7,10 @@ Use Python 3.12 for this lab. Tested with Python 3.12.5 on Windows and macOS. Th
 Windows (PowerShell), from this directory:
 
 ```powershell
-..\.venv\Scripts\python mint_token.py > ..\token.txt
+..\.venv\Scripts\python mint_token.py | Set-Content -Path ..\token.txt -Encoding Ascii -NoNewline
 ```
+
+On Windows PowerShell 5.1, `>` writes UTF-16. The command above writes a plain text token file.
 
 From the repository root: `.\.venv\Scripts\python minter\mint_token.py`.
 

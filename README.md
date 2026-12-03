@@ -28,8 +28,10 @@ Windows (PowerShell):
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -r minter\requirements.txt -r validator\requirements.txt -r client\requirements.txt
-.\.venv\Scripts\python minter\mint_token.py > token.txt
+.\.venv\Scripts\python minter\mint_token.py | Set-Content -Path token.txt -Encoding Ascii -NoNewline
 ```
+
+On Windows PowerShell 5.1, `>` writes UTF-16. The command above writes a plain text token file. macOS keeps the ordinary redirect.
 
 macOS:
 
