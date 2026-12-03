@@ -6,6 +6,8 @@ In this lab you build an MCP server that checks access tokens and decides whethe
 
 You do not build a login system. Signing in and issuing tokens are outside this lab.
 
+Follow the complete lab instructions on [AI in Practice Hub](https://aiinpracticehub.com/labs/mcp-authorization/).
+
 ## Read next
 
 1. `BUSINESS_REQUIREMENTS.md`
