@@ -118,8 +118,7 @@ Each checkpoint has three hints in `hints/`. Attempt the checkpoint before you o
 
 ## References
 
-The lab page on AI in Practice Hub (https://aiinpracticehub.com) introduces the exercise. It is not public yet.
-
+- [AI in Practice Hub lab page](https://aiinpracticehub.com/labs/mcp-authorization/)
 - [MCP specification, revision 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)
 - [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
 - [Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
