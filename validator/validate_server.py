@@ -9,15 +9,18 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 import urllib.parse
+from pathlib import Path
 from typing import Any
 
 from grading import (
     advertised_schema_problems,
     error_code_problems,
     invalid_arguments_problems,
+    raw_order_not_found_problems,
     success_problems,
     unchanged_problems,
     cancelled_problems,
@@ -52,7 +55,7 @@ def _http_problems(outcome: CallOutcome, expected: int) -> list[str]:
     return problems
 
 
-_READ_FIELDS = ("order_id", "status", "region", "placed_at", "last_updated", "cancelled_by", "cancelled_at")
+_READ_FIELDS = ("order_id", "status", "customer_id", "placed_at", "last_updated", "cancelled_by", "cancelled_at")
 
 
 def _structured_dict(body: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -86,7 +89,7 @@ def read_back_problems(
     expected = {
         "order_id": canonical["order_id"],
         "status": "cancelled",
-        "region": canonical["region"],
+        "customer_id": canonical["customer_id"],
         "placed_at": canonical["placed_at"],
         "cancelled_by": cancelled_by,
     }
@@ -103,6 +106,23 @@ def read_back_problems(
 
 def grade_case(case: dict[str, Any], outcome: CallOutcome) -> list[str]:
     expect = case["expect"]
+    if expect.get("kind") == "error" and expect.get("error_code") == "order_not_found":
+        problems = []
+        if not outcome.from_extensions or not outcome.status_line:
+            problems.append("HTTP status line was not captured from the transport")
+        arguments = case.get("arguments") if isinstance(case.get("arguments"), dict) else {}
+        order_id = arguments.get("order_id")
+        problems.extend(
+            raw_order_not_found_problems(
+                status_code=outcome.status_code,
+                content_type=outcome.content_type,
+                raw_body=outcome.raw_body,
+                request_id=outcome.request_id,
+                request_id_seen=outcome.request_id_seen,
+                order_id=order_id if isinstance(order_id, str) else "",
+            )
+        )
+        return problems
     problems = _http_problems(outcome, expect["http"])
     form = expect.get("www")
     if form:
@@ -125,10 +145,10 @@ def grade_case(case: dict[str, Any], outcome: CallOutcome) -> list[str]:
 
 async def _read_record(endpoint: str, reader: str, order_id: str, now: int) -> tuple[CallOutcome, dict[str, Any] | None]:
     readers = {
-        "emp-100": {"sub": "emp-100", "scope": "tools.read", "region": "west"},
-        "emp-101": {"sub": "emp-101", "scope": "tools.read", "region": "east"},
-        "emp-200": {"sub": "emp-200", "scope": "tools.read tools.write", "region": "west"},
-        "emp-201": {"sub": "emp-201", "scope": "tools.read tools.write", "region": "east"},
+        "emp-100": {"sub": "emp-100", "scope": "tools.read", "customer_id": "northstar"},
+        "emp-101": {"sub": "emp-101", "scope": "tools.read", "customer_id": "harbor"},
+        "emp-200": {"sub": "emp-200", "scope": "tools.read tools.write", "customer_id": "northstar"},
+        "emp-201": {"sub": "emp-201", "scope": "tools.read tools.write", "customer_id": "harbor"},
     }
     outcome = await mcp_operation(
         issue_token(readers[reader], now=now),
@@ -216,6 +236,8 @@ async def run_cases(cases: list[dict[str, Any]], endpoint: str, *, check_canonic
             return 1
     failed = 0
     canonical = orders_by_id()
+    captured: list[dict[str, Any]] = []
+    capture_path = os.environ.get("TECHNOVA_LAB_CAPTURE")
     for case in cases:
         now = int(time.time())
         token = issue_token(case.get("token"), now=now)
@@ -252,11 +274,34 @@ async def run_cases(cases: list[dict[str, Any]], endpoint: str, *, check_canonic
                     cancelled_by=after.get("cancelled_by"),
                 )
             )
+        if capture_path:
+            raw_text = None
+            if isinstance(outcome.raw_body, bytes):
+                raw_text = outcome.raw_body.decode("utf-8", errors="replace")
+            captured.append(
+                {
+                    "id": case["id"],
+                    "problems": problems,
+                    "status_code": outcome.status_code,
+                    "www_authenticate": outcome.www_authenticate,
+                    "content_type": outcome.content_type,
+                    "request_id": outcome.request_id,
+                    "request_id_seen": outcome.request_id_seen,
+                    "raw_body": raw_text,
+                    "sdk_body": outcome.body,
+                    "mcp_error": outcome.mcp_error,
+                    "detail": outcome.detail,
+                }
+            )
         if problems:
             failed += 1
             print(f"FAIL {case['id']} " + "; ".join(problems))
         else:
             print(f"PASS {case['id']} {outcome.status_line}")
+    if capture_path:
+        destination = Path(capture_path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps(captured, indent=2) + "\n", encoding="utf-8")
     if failed:
         print(f"FAILED {failed} of {len(cases)}")
         return 1

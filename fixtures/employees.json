@@ -1,37 +1,37 @@
 [
   {
     "sub": "emp-001",
-    "name": "Dana Okafor",
+    "name": "Dana",
     "role": "Employee (no access)",
     "scope": "",
-    "region": null
+    "customer_id": null
   },
   {
     "sub": "emp-100",
-    "name": "Alex Rivera",
+    "name": "Maya",
     "role": "Associate",
     "scope": "tools.read",
-    "region": "west"
+    "customer_id": "northstar"
   },
   {
     "sub": "emp-101",
-    "name": "Priya Shah",
+    "name": "Priya",
     "role": "Associate",
     "scope": "tools.read",
-    "region": "east"
+    "customer_id": "harbor"
   },
   {
     "sub": "emp-200",
-    "name": "Sam Carter",
+    "name": "Sam",
     "role": "Supervisor",
     "scope": "tools.read tools.write",
-    "region": "west"
+    "customer_id": "northstar"
   },
   {
     "sub": "emp-201",
-    "name": "Lee Gomez",
+    "name": "Lee",
     "role": "Supervisor",
     "scope": "tools.read tools.write",
-    "region": "east"
+    "customer_id": "harbor"
   }
 ]

@@ -4,20 +4,20 @@ These files are the fictional employees and the canonical orders. The server loa
 
 The `role` field is a label only. It is not an authorization input.
 
-| Order | Region | Status |
+| Order | Customer | Status |
 |---|---|---|
-| ORD-10042 | west | placed |
-| ORD-10043 | west | shipped |
-| ORD-10044 | east | processing |
-| ORD-10045 | east | delivered |
-| ORD-10046 | west | cancelled |
+| ORD-10042 | northstar | placed |
+| ORD-10043 | northstar | shipped |
+| ORD-10044 | harbor | processing |
+| ORD-10045 | harbor | delivered |
+| ORD-10046 | northstar | cancelled |
 
-| Name | Category | Region |
+| Name | Category | Customer |
 |---|---|---|
-| Dana Okafor | Employee outside Customer Support | none |
-| Alex Rivera | Customer Support Associate | west |
-| Priya Shah | Customer Support Associate | east |
-| Sam Carter | Customer Support Supervisor | west |
-| Lee Gomez | Customer Support Supervisor | east |
+| Dana | Employee outside Customer Support | none |
+| Maya | Customer Support Associate | northstar |
+| Priya | Customer Support Associate | harbor |
+| Sam | Customer Support Supervisor | northstar |
+| Lee | Customer Support Supervisor | harbor |
 
-ORD-10042 is the one successful cancellation in the full matrix. ORD-10044 is the cross-region case. ORD-10045 confirms that a successful read is not limited to West.
+ORD-10042 is the one successful cancellation in the full matrix. ORD-10044 belongs to Harbor Hardware. ORD-10045 confirms that a successful read is not limited to Northstar Office Supply.

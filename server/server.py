@@ -34,7 +34,7 @@ class OrderStatus(BaseModel):
     model_config = ConfigDict(extra="forbid")
     order_id: str
     status: Literal["placed", "processing", "shipped", "delivered", "cancelled"]
-    region: Literal["west", "east"]
+    customer_id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     placed_at: str = Field(json_schema_extra={"format": "date-time"})
     last_updated: str = Field(json_schema_extra={"format": "date-time"})
     cancelled_by: str | None
@@ -59,17 +59,27 @@ def _tool_error(code: str, message: str) -> CallToolResult:
     )
 
 
+# The caller passes one of these constants. The console shows the constant and the order number.
+REASON_NO_SUCH_ORDER = "no such order"
+REASON_CUSTOMER_MISMATCH = "customer does not match"
+
+
+def order_not_found(order_id: str, reason: str) -> CallToolResult:
+    """Build the only not-found response, for a missing order or a customer mismatch.
+
+    The response text is fixed. The console line is the reason constant and the
+    validated order number, and nothing else. A missing order and another
+    customer's order therefore look the same to the caller.
+    """
+    print(f"{reason} {order_id}", flush=True)
+    return _tool_error("order_not_found", f"No order {order_id} exists.")
+
+
 def _read_only_cancel() -> CallToolResult:
     """Refuse the cancellation. No order is loaded and nothing is stored."""
-    return CallToolResult(
-        content=[
-            TextContent(
-                type="text",
-                text="This starter is read-only and cancellation is not available yet.",
-            )
-        ],
-        is_error=True,
-        result_type="complete",
+    return _tool_error(
+        "cancellation_not_enabled",
+        "This starter is read-only and cancellation is not available yet.",
     )
 
 
@@ -111,7 +121,7 @@ async def get_order_status(order_id: OrderId) -> OrderStatus:
     # A later slice checks permission for this tool here, before it runs.
     order: dict[str, Any] | None = ORDERS.get(order_id)
     if order is None:
-        return _tool_error("order_not_found", f"No order {order_id} exists.")  # type: ignore[return-value]
+        return order_not_found(order_id, REASON_NO_SUCH_ORDER)  # type: ignore[return-value]
     # A later slice checks who may see this order here, after it is loaded.
     return OrderStatus.model_validate(order)
 

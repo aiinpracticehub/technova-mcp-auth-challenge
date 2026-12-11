@@ -24,7 +24,7 @@
             "type": "string",
             "enum": ["placed", "processing", "shipped", "delivered", "cancelled"]
           },
-          "region": {"type": "string", "enum": ["west", "east"]},
+          "customer_id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
           "placed_at": {"type": "string", "format": "date-time"},
           "last_updated": {"type": "string", "format": "date-time"},
           "cancelled_by": {"type": ["string", "null"]},
@@ -33,14 +33,14 @@
         "required": [
           "order_id",
           "status",
-          "region",
+          "customer_id",
           "placed_at",
           "last_updated",
           "cancelled_by",
           "cancelled_at"
         ]
       },
-      "toolErrors": ["not_authorized_for_record", "order_not_found", "invalid_arguments"]
+      "toolErrors": ["order_not_found", "invalid_arguments"]
     },
     {
       "name": "cancel_order",
@@ -68,7 +68,6 @@
         "required": ["order_id", "status", "cancelled_by", "cancelled_at"]
       },
       "toolErrors": [
-        "not_authorized_for_record",
         "not_cancellable",
         "order_not_found",
         "invalid_arguments"

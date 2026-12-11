@@ -2,7 +2,7 @@
 
 AI in Practice Hub.
 
-TechNova is an online retailer. Its Customer Support team uses an AI-powered Order Assistant to check the status of customer orders and to handle cancellation requests. The assistant does not read the order data itself. It asks a server for it. It does that with MCP (Model Context Protocol), the standard way for an AI assistant to call tools on a server.
+TechNova is an online retailer that sells to business customers. Northstar Office Supply and Harbor Hardware are two of them. Its Customer Support team uses an AI-powered Order Assistant to check the status of customer orders and to handle cancellation requests. The assistant does not read the order data itself. It asks a server for it. It does that with MCP (Model Context Protocol), the standard way for an AI assistant to call tools on a server.
 
 That server is in this repository, and it works. It also has a problem: it answers anyone who asks. In this lab you fix that. You add the checks that decide who is calling and what they are allowed to do.
 
@@ -215,7 +215,7 @@ macOS:
 Example output (not yet captured from a real run):
 
 ```text
-ERROR kind=tool_error
+ERROR kind=tool_error code=cancellation_not_enabled
 ```
 
 This starter is read-only. The server lists `cancel_order`, but it does not cancel anything yet, so the tool answers with an error.
@@ -263,7 +263,17 @@ PASS CP1 HTTP/1.1 200 OK tools=['get_order_status', 'cancel_order'] call=HTTP/1.
 - Tool discovery works. The server lists both tools.
 - One sample lookup succeeds. The server returns order `ORD-10042`.
 
-`PASS CP1` does not confirm that the server is safe. The validator sent no token, and the server still answered. Checkpoints 2 to 4 are about that.
+`PASS CP1` does not confirm that the server is safe. The validator sent no token, and the server still answered. It also says nothing about cancellation. The cancel refusal is the separate manual step above. Checkpoints 2 to 4 are about access.
+
+Each later run has a limit too:
+
+| Pass | What it establishes | What it does not establish |
+|---|---|---|
+| `--checkpoint 1` | The server lists both tools and completes one lookup with no token | Anything about security, and nothing about cancellation |
+| `--checkpoint 2` | Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged. | That tool permissions or customers are enforced |
+| `--checkpoint 3` | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off. | That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run. |
+| `--checkpoint 4` | Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. It does not cover every possible customer claim. |
+| `--all` | The finished server meets the whole contract, 46 cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
 
 The first word of the output tells you where you are:
 
