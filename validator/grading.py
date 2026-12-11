@@ -344,8 +344,94 @@ def cancelled_problems(observed: dict[str, Any], canonical: dict[str, Any], subj
     return problems
 
 
+class DuplicateMember(Exception):
+    """A JSON object repeated a member. The path names that member."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        super().__init__(path)
+
+
+def _skip_ws(text: str, index: int) -> int:
+    while index < len(text) and text[index] in " \t\r\n":
+        index += 1
+    return index
+
+
+def _read_json_value(text: str, index: int, path: str) -> tuple[Any, int]:
+    """Parse one JSON value and reject a repeated object member at any depth."""
+    index = _skip_ws(text, index)
+    if index >= len(text):
+        raise json.JSONDecodeError("Expected a JSON value", text, index)
+    if text[index] == "{":
+        return _read_json_object(text, index, path)
+    if text[index] == "[":
+        return _read_json_array(text, index, path)
+    try:
+        return json.JSONDecoder().raw_decode(text, index)
+    except json.JSONDecodeError:
+        raise
+
+
+def _read_json_object(text: str, index: int, path: str) -> tuple[dict[str, Any], int]:
+    index = _skip_ws(text, index + 1)
+    found: dict[str, Any] = {}
+    if index < len(text) and text[index] == "}":
+        return found, index + 1
+    while index < len(text):
+        index = _skip_ws(text, index)
+        key, index = json.JSONDecoder().raw_decode(text, index)
+        if not isinstance(key, str):
+            raise json.JSONDecodeError("Object member name is not a string", text, index)
+        index = _skip_ws(text, index)
+        if index >= len(text) or text[index] != ":":
+            raise json.JSONDecodeError("Expected ':' after an object member", text, index)
+        child = _child_path(path, key)
+        value, index = _read_json_value(text, index + 1, child)
+        if key in found:
+            raise DuplicateMember(child)
+        found[key] = value
+        index = _skip_ws(text, index)
+        if index < len(text) and text[index] == ",":
+            index += 1
+            continue
+        if index < len(text) and text[index] == "}":
+            return found, index + 1
+        raise json.JSONDecodeError("Expected ',' or '}' in an object", text, index)
+    raise json.JSONDecodeError("Unclosed object", text, index)
+
+
+def _read_json_array(text: str, index: int, path: str) -> tuple[list[Any], int]:
+    index = _skip_ws(text, index + 1)
+    items: list[Any] = []
+    if index < len(text) and text[index] == "]":
+        return items, index + 1
+    where = path or "$"
+    while index < len(text):
+        value, index = _read_json_value(text, index, f"{where}[{len(items)}]")
+        items.append(value)
+        index = _skip_ws(text, index)
+        if index < len(text) and text[index] == ",":
+            index += 1
+            continue
+        if index < len(text) and text[index] == "]":
+            return items, index + 1
+        raise json.JSONDecodeError("Expected ',' or ']' in an array", text, index)
+    raise json.JSONDecodeError("Unclosed array", text, index)
+
+
+def parse_denial_json(raw: bytes) -> Any:
+    """Parse denial bytes. A repeated object member raises DuplicateMember."""
+    text = raw.decode("utf-8")
+    value, index = _read_json_value(text, 0, "")
+    index = _skip_ws(text, index)
+    if index != len(text):
+        raise json.JSONDecodeError("Trailing data after the JSON value", text, index)
+    return value
+
+
 def load_protocol_allowlist() -> list[dict[str, Any]]:
-    """Return the shipped protocol-field allowlist. It starts empty."""
+    """Return the shipped protocol-field allowlist."""
     path = Path(__file__).resolve().parents[1] / "contract" / "denial-protocol-fields.json"
     document = json.loads(path.read_text(encoding="utf-8"))
     found = document.get("allowlist", [])
@@ -423,6 +509,10 @@ def _allowlist_value_problems(path: str, value: Any, entry: dict[str, Any]) -> l
     if actual_type != expected_type:
         return [f"{path} JSON type is {actual_type}, expected {expected_type}"]
     expected_value = entry.get("value")
+    if isinstance(expected_value, (dict, list)) and type(value) is type(expected_value):
+        problems = compare_json(expected_value, value, path)
+        problems.extend(_extra_member_problems(expected_value, value, path, [], set()))
+        return problems
     if type(value) is not type(expected_value) or value != expected_value:
         return [f"{path} is {value!r}"]
     return []
@@ -480,8 +570,11 @@ def raw_order_not_found_problems(
         problems.append("response body was not captured")
         return problems
     try:
-        actual = json.loads(raw_body)
-    except json.JSONDecodeError:
+        actual = parse_denial_json(raw_body)
+    except DuplicateMember as exc:
+        problems.append(f"{exc.path} is duplicated")
+        return problems
+    except (json.JSONDecodeError, UnicodeDecodeError):
         problems.append("response body is not JSON")
         return problems
     if not isinstance(actual, dict):

@@ -2,7 +2,7 @@
 """Check the raw order_not_found grader against crafted responses.
 
 Plain Python, no test framework. Exit 0 only when every verdict matches.
-The shipped allowlist stays empty. Allowlist behavior uses a test-only list.
+The shipped allowlist is the one approved `_meta` entry. A test-only field still proves the general allowlist logic.
 """
 
 from __future__ import annotations
@@ -16,7 +16,14 @@ from grading import raw_order_not_found_problems
 ORDER_ID = "ORD-10044"
 REQUEST_ID = 1
 TEXT = f"No order {ORDER_ID} exists."
-PROBE = [{"path": "result.labProbe", "present": True, "type": "boolean", "value": True}]
+META_VALUE = {
+    "io.modelcontextprotocol/serverInfo": {
+        "name": "technova-order-assistant",
+        "version": "",
+    }
+}
+META_ENTRY = {"path": "result._meta", "present": True, "type": "object", "value": META_VALUE}
+PROBE = [META_ENTRY, {"path": "result.labProbe", "present": True, "type": "boolean", "value": True}]
 
 
 def _exact() -> dict[str, Any]:
@@ -28,15 +35,18 @@ def _exact() -> dict[str, Any]:
             "content": [{"type": "text", "text": TEXT}],
             "structuredContent": {"error_code": "order_not_found", "message": TEXT},
             "isError": True,
+            "_meta": copy.deepcopy(META_VALUE),
         },
     }
 
 
-def _problems(body: dict[str, Any], allowlist: list[dict[str, Any]] | None = None) -> list[str]:
+def _problems(body: dict[str, Any] | str, allowlist: list[dict[str, Any]] | None = None) -> list[str]:
+    # Duplicate-member samples stay raw JSON. json.dumps would keep only one member.
+    raw = body.encode("utf-8") if isinstance(body, str) else json.dumps(body).encode("utf-8")
     return raw_order_not_found_problems(
         status_code=200,
         content_type="application/json",
-        raw_body=json.dumps(body).encode("utf-8"),
+        raw_body=raw,
         request_id=REQUEST_ID,
         request_id_seen=True,
         order_id=ORDER_ID,
@@ -44,7 +54,14 @@ def _problems(body: dict[str, Any], allowlist: list[dict[str, Any]] | None = Non
     )
 
 
-def _samples() -> list[tuple[str, dict[str, Any], list[dict[str, Any]] | None, bool]]:
+def _with_duplicate(needle: str) -> str:
+    text = json.dumps(_exact())
+    if text.count(needle) != 1:
+        raise RuntimeError(f"duplicate fixture could not find {needle}")
+    return text.replace(needle, f"{needle}, {needle}", 1)
+
+
+def _samples() -> list[tuple[str, dict[str, Any] | str, list[dict[str, Any]] | None, bool]]:
     exact = _exact()
     extra_structured = copy.deepcopy(exact)
     extra_structured["result"]["structuredContent"]["reason"] = "customer"
@@ -79,6 +96,20 @@ def _samples() -> list[tuple[str, dict[str, Any], list[dict[str, Any]] | None, b
     unknown_top["trace"] = "extra"
     wrong_id = copy.deepcopy(exact)
     wrong_id["id"] = "1"
+    missing_meta = copy.deepcopy(exact)
+    del missing_meta["result"]["_meta"]
+    changed_name = copy.deepcopy(exact)
+    changed_name["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] = "other-server"
+    changed_version = copy.deepcopy(exact)
+    changed_version["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["version"] = "1.0.0"
+    meta_list = copy.deepcopy(exact)
+    meta_list["result"]["_meta"] = []
+    server_info_string = copy.deepcopy(exact)
+    server_info_string["result"]["_meta"]["io.modelcontextprotocol/serverInfo"] = "technova-order-assistant"
+    extra_meta_key = copy.deepcopy(exact)
+    extra_meta_key["result"]["_meta"]["extra"] = 1
+    extra_server_info_key = copy.deepcopy(exact)
+    extra_server_info_key["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["extra"] = 1
     return [
         ("exact", exact, None, True),
         ("allowlisted field", accepted_probe, PROBE, True),
@@ -95,6 +126,15 @@ def _samples() -> list[tuple[str, dict[str, Any], list[dict[str, Any]] | None, b
         ("unknown result member", unknown_result, None, False),
         ("unknown top-level member", unknown_top, None, False),
         ("response id type", wrong_id, None, False),
+        ("_meta missing", missing_meta, None, False),
+        ("serverInfo name changed", changed_name, None, False),
+        ("serverInfo version changed", changed_version, None, False),
+        ("_meta as a list", meta_list, None, False),
+        ("serverInfo as a string", server_info_string, None, False),
+        ("extra key inside _meta", extra_meta_key, None, False),
+        ("extra key inside serverInfo", extra_server_info_key, None, False),
+        ("duplicate isError", _with_duplicate('"isError": true'), None, False),
+        ("duplicate error_code", _with_duplicate('"error_code": "order_not_found"'), None, False),
     ]
 
 
@@ -104,6 +144,8 @@ def main() -> int:
     for name, body, allowlist, should_pass in samples:
         problems = _problems(body, allowlist)
         passed = not problems
+        verdict = "accept" if passed else "reject"
+        print(f"{verdict} {name}")
         if passed != should_pass:
             failed += 1
             print(f"FAIL {name} expected_pass={should_pass} problems={problems}")

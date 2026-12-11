@@ -110,9 +110,11 @@ For a `tools/call` whose order is missing, belongs to another customer, or is re
 
 - HTTP status 200 and `Content-Type` `application/json`.
 - The JSON-RPC response has no `error` member.
-- Its top level holds exactly `jsonrpc` set to `"2.0"`, `id`, and `result`, plus fields named in `contract/denial-protocol-fields.json`. That allowlist starts empty. A field is added only when a capture shows that the pinned SDK emits it and the server cannot suppress it. Each entry records the JSON path, whether the field is present, its JSON type, and its literal value.
+- A denial may carry only the members this contract lists. A field may be allowlisted only when the pinned SDK adds it to every result, the specification defines or recommends it, its value is identical on every denial, and it carries no information from the request or the stored record. Each entry in `contract/denial-protocol-fields.json` records the JSON path, whether the field is required, its JSON type, and its literal value. The validator enforces all four on every denial.
+- The allowlist holds exactly one entry. `result._meta` is required. It is an object with the literal value `{"io.modelcontextprotocol/serverInfo": {"name": "technova-order-assistant", "version": ""}}`. A missing `_meta`, a changed value, a wrong type, or an extra key fails. The server version stays `""`. The MCP revision 2026-07-28 specification recommends `serverInfo` in result `_meta`, and the pinned SDK adds that object. Any further allowlist entry needs the Owner's approval.
+- Its top level holds exactly `jsonrpc` set to `"2.0"`, `id`, and `result`, plus that allowlisted field.
 - `id` equals the request's `id` in value and in JSON type. It is matched, not compared as content.
-- `result` equals the object below, built from the requested order number, plus allowlisted fields with their declared values. It has no `_meta` unless an allowlisted field says so.
+- `result` equals the object below, built from the requested order number, plus the allowlisted `_meta` value.
 
 ```json
 {
@@ -128,7 +130,7 @@ For a `tools/call` whose order is missing, belongs to another customer, or is re
 - For the same tool and the same requested order number, the server returns the same application response whether the order does not exist or belongs to another customer. Timing, the server console, and transport headers are outside this promise.
 - The only variable part is the order number. It is the requested `order_id`, after the input check has accepted it. Nothing comes from the stored order: not its status, its customer, its dates, or whether it was found.
 
-The validator grades these cases on the raw response bytes, before the SDK parses them. Comparison is type-aware at every level, so `true`, `1`, and `1.0` are different values. Any missing, extra, or different member fails, and the message names its path.
+The validator grades these cases on the raw response bytes, before the SDK parses them. Comparison is type-aware at every level, so `true`, `1`, and `1.0` are different values. Any missing, extra, or different member fails, and the message names its path. A duplicate object member fails even when both values are identical, and that message names its path too.
 
 ## `cancellation_not_enabled`
 
