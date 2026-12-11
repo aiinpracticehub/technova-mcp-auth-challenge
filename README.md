@@ -353,7 +353,7 @@ Three things just happened:
 2. Later runs reuse those same keys. They do not replace a key that already exists.
 3. The token lasts one hour. After that, mint a new one.
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 (no output; the token is in token.txt)
@@ -379,7 +379,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --discover
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 The client cannot reach the server at http://127.0.0.1:8000/mcp.
@@ -417,7 +417,7 @@ macOS:
 .venv/bin/python server/server.py
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 Server ready at http://127.0.0.1:8000/mcp
@@ -437,7 +437,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=placed order_id=ORD-10042
@@ -459,7 +459,7 @@ macOS:
 .venv/bin/python client/client.py --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=unauthorized
@@ -487,7 +487,7 @@ macOS:
 .venv/bin/python client/client.py --token-file dana.token --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=placed order_id=ORD-10042
@@ -517,7 +517,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=tool_error code=cancellation_not_enabled
@@ -544,10 +544,33 @@ macOS:
 .venv/bin/python validator/validate_client.py
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
+PASS TV1 HTTP/1.1 401 Unauthorized
+PASS TV2 HTTP/1.1 401 Unauthorized
+PASS TV3 HTTP/1.1 401 Unauthorized
+PASS TV4 HTTP/1.1 401 Unauthorized
+PASS TV5 HTTP/1.1 401 Unauthorized
+PASS TV6 HTTP/1.1 401 Unauthorized
+PASS TV7 HTTP/1.1 401 Unauthorized
+PASS TV8 HTTP/1.1 401 Unauthorized
+PASS TV8-empty HTTP/1.1 401 Unauthorized
+PASS TV9 HTTP/1.1 401 Unauthorized
+PASS TV10 HTTP/1.1 401 Unauthorized
+PASS TV11 HTTP/1.1 401 Unauthorized
+PASS TV11-control HTTP/1.1 200 OK
+PASS TV12 HTTP/1.1 401 Unauthorized
+PASS TV13 HTTP/1.1 401 Unauthorized
+PASS CP2-valid HTTP/1.1 200 OK
+PASS ST1 HTTP/1.1 200 OK
+PASS AD1 HTTP/1.1 200 OK
 PASSED 18
+PASS discover
+PASS read
+PASS cancel-tool-error
+PASS missing-token
+PASS forbidden
 PASSED client smoke
 ```
 
