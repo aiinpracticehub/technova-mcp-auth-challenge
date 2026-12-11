@@ -1,8 +1,9 @@
 # AI in Practice Hub | https://aiinpracticehub.com
-"""TechNova order server for the first checkpoint.
+"""TechNova order server.
 
 The server answers on this machine only. It lists two tools and reads orders
-from memory. It does not check who is calling, and it never changes an order.
+from memory. It does not change an order. The checks that decide who is calling
+are added in Checkpoints 2 to 4.
 """
 
 from __future__ import annotations
@@ -13,12 +14,23 @@ import logging
 import socket
 from typing import Annotated, Any, Literal
 
+import jwt
 import uvicorn
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.applications import Starlette
 
+from gate import (
+    SECURITY,
+    AccessGate,
+    allow,
+    current_claims,
+    decode_token,
+    refuse_insufficient_scope,
+    refuse_invalid_token,
+    refuse_missing_token,
+)
 from orders import load_orders
 
 HOST = "127.0.0.1"
@@ -101,6 +113,26 @@ def _ensure_port_free() -> None:
         raise SystemExit(1) from exc
     finally:
         probe.close()
+
+
+def verify_token(token: str) -> dict[str, Any]:
+    """Decide whether this token is valid. See JWT in CONTRACT.md.
+
+    Call decode_token with the contract's rules. Refuse an empty sub, and a
+    scope that is present but is not a string. Catch nothing here.
+    """
+    raise NotImplementedError("Checkpoint 2")
+
+
+def check_request(authorization: str | None, tool: str | None) -> Any:
+    """Decide whether this request may continue. See Bearer challenges in CONTRACT.md.
+
+    No Authorization header is a missing credential. A bad Bearer credential,
+    or a token for which verify_token raises jwt.PyJWTError, is an invalid
+    token. Catch jwt.PyJWTError only. Return allow, refuse_missing_token, or
+    refuse_invalid_token.
+    """
+    raise NotImplementedError("Checkpoint 2")
 
 
 def build_app() -> Starlette:

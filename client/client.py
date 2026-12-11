@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+from pathlib import Path
 
 import httpx2
 from mcp import Client, MCPError
@@ -26,6 +27,22 @@ def emit_result(status: str, order_id: str) -> None:
 
 def emit_discovered(names: list[str]) -> None:
     print("RESULT discovered=" + ",".join(names))
+
+
+def read_token(path: str) -> str:
+    """Return the token stored in path.
+
+    Exit 2 when the file is missing or empty. The message tells you which.
+    """
+    file = Path(path)
+    if not file.is_file():
+        print("The token file is missing.", file=sys.stderr)
+        raise SystemExit(2)
+    token = file.read_text(encoding="utf-8").strip()
+    if not token:
+        print("The token file is empty.", file=sys.stderr)
+        raise SystemExit(2)
+    return token
 
 
 def emit_error(kind: str, code: str | None = None) -> None:

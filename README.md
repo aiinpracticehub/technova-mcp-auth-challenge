@@ -19,7 +19,7 @@ For the bigger picture and the diagrams, see the [lab page on AI in Practice Hub
 | 3 | Make the server check whether the caller may use a tool. | A valid token does not allow every action. |
 | 4 | Make the server check whether the caller may see a particular order. | Permission to use a tool is not permission to use it on every order. |
 
-This version of the guide covers Checkpoint 1. Checkpoints 2 to 4 are being written.
+This version of the guide covers Checkpoints 1 and 2. Checkpoints 3 and 4 are being written.
 
 ## What is in this folder
 
@@ -82,17 +82,17 @@ Windows (PowerShell):
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install -r minter\requirements.txt -r validator\requirements.txt -r client\requirements.txt -r server\requirements.txt
+.\.venv\Scripts\python -m pip install -c constraints.txt -r minter\requirements.txt -r validator\requirements.txt -r client\requirements.txt -r server\requirements.txt
 ```
 
 macOS:
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r minter/requirements.txt -r validator/requirements.txt -r client/requirements.txt -r server/requirements.txt
+.venv/bin/python -m pip install -c constraints.txt -r minter/requirements.txt -r validator/requirements.txt -r client/requirements.txt -r server/requirements.txt
 ```
 
-The last line should start with `Successfully installed`. You do this once.
+The last line should start with `Successfully installed`. You do this once. `constraints.txt` holds the exact versions this lab was tested with.
 
 Example output (not yet captured from a real run):
 
@@ -315,6 +315,258 @@ To stop the server, click in Terminal 1 and press Ctrl+C. Each time you start it
 
 One thing to expect later: after Checkpoint 2, `--checkpoint 1` no longer passes. The server will then refuse a call that has no token, and that is the correct behavior.
 
+## Checkpoint 2: send a token and check it
+
+Checkpoint 1's server answers anyone. In this checkpoint you make the client send a token, and you make the server check that token. A valid token can look up any order. Cancellation is still refused. Who may use a tool, and whose order it is, wait until later checkpoints.
+
+`server/gate.py` is provided. You do not edit it. You change `client/client.py` and three places in `server/server.py`.
+
+### Step 1. Stop the server
+
+Where: Terminal 1.
+
+If the Checkpoint 1 server is still running, click that terminal and press Ctrl+C. The next steps mint a token and change code. Start the server again only when this checkpoint says to.
+
+### Step 2. Mint Maya's token
+
+Where: Terminal 2, in the repository folder.
+
+Maya is the Customer Support Associate whose customer is Northstar. This command creates a test token for her and writes it to `token.txt`.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python minter\mint_token.py | Set-Content -Path token.txt -Encoding Ascii -NoNewline
+```
+
+macOS:
+
+```bash
+.venv/bin/python minter/mint_token.py > token.txt
+```
+
+The command prints the token into the file. Do not print the file, and do not commit it.
+
+Three things just happened:
+
+1. The first run on this machine creates the test signing keys and `contract/public_key.pem`. They stay on this machine. They are not committed.
+2. Later runs reuse those same keys. They do not replace a key that already exists.
+3. The token lasts one hour. After that, mint a new one.
+
+Example output (not yet captured from a real run):
+
+```text
+(no output; the token is in token.txt)
+```
+
+### Step 3. Make the client send the token
+
+Where: `client/client.py`, in `run()`, at the comment that says token sending arrives with Checkpoint 2.
+
+When `--token-file` is given, read that file with `read_token` and set `Authorization: Bearer <token>` on the shared HTTP client. Every request must carry it, including discovery.
+
+Then run discovery against the stopped server.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --discover
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --discover
+```
+
+Example output (not yet captured from a real run):
+
+```text
+The client cannot reach the server at http://127.0.0.1:8000/mcp.
+```
+
+The client exits with code 1. Nothing is listening, so this run cannot show that the token was sent. The client change alone does not prove the checkpoint.
+
+### Step 4. Make the server check the token
+
+Where: `server/server.py`.
+
+You write three things. `server/gate.py` already loads the public key and sends the HTTP challenges.
+
+1. Write `verify_token`. Call `decode_token` with the rules in the JWT section of `CONTRACT.md`. Refuse an empty `sub`, and a `scope` that is present but is not a string. Do not catch exceptions in this function.
+2. Write `check_request`. Follow the Bearer challenges section of `CONTRACT.md`. A missing header and an invalid token are different refusals. Catch `jwt.PyJWTError` only.
+3. In `build_app()`, put `AccessGate` in front of the MCP app and pass `check_request`.
+
+The hints in `hints/checkpoint-02.md` say where to look. They do not contain the finished functions.
+
+### Step 5. Start the server and look up ORD-10042
+
+Where: Terminal 1 to start the server, Terminal 2 to call it.
+
+Start the server the same way as Checkpoint 1.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python server\server.py
+```
+
+macOS:
+
+```bash
+.venv/bin/python server/server.py
+```
+
+Example output (not yet captured from a real run):
+
+```text
+Server ready at http://127.0.0.1:8000/mcp
+```
+
+In Terminal 2, look up `ORD-10042` with Maya's token.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=placed order_id=ORD-10042
+```
+
+The client exits with code 0. The server accepted the token and returned the order.
+
+Run the same lookup with no token file.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --tool get_order_status --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --tool get_order_status --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=unauthorized
+```
+
+The client exits with code 3. No token was sent, so the server refused the call.
+
+### Step 6. See the gap
+
+Where: Terminal 2.
+
+Dana is outside Customer Support. She has no tool permission. Mint a token for her. The empty `--scope=` and `--customer-id=` are intentional.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python minter\mint_token.py --sub emp-001 --scope= --customer-id= | Set-Content -Path dana.token -Encoding Ascii -NoNewline
+.\.venv\Scripts\python client\client.py --token-file dana.token --tool get_order_status --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python minter/mint_token.py --sub emp-001 --scope= --customer-id= > dana.token
+.venv/bin/python client/client.py --token-file dana.token --tool get_order_status --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=placed order_id=ORD-10042
+```
+
+Dana's token is valid, and this checkpoint does not check tool permission yet, so she can read `ORD-10042`. She has no tool permission. Checkpoint 3 closes this gap. Do not commit `dana.token`.
+
+### Step 7. Cancellation is still off
+
+Where: Terminal 2.
+
+Sam is a Customer Support Supervisor for Northstar. He may cancel orders later in the lab. He may not cancel one yet.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python minter\mint_token.py --sub emp-200 --scope "tools.read tools.write" | Set-Content -Path sam.token -Encoding Ascii -NoNewline
+.\.venv\Scripts\python client\client.py --token-file sam.token --tool cancel_order --order-id ORD-10044
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
+```
+
+macOS:
+
+```bash
+.venv/bin/python minter/mint_token.py --sub emp-200 --scope "tools.read tools.write" > sam.token
+.venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10044
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=tool_error code=cancellation_not_enabled
+RESULT status=processing order_id=ORD-10044
+```
+
+The cancel is refused. `ORD-10044` is still `processing`. Do not commit `sam.token`.
+
+### Step 8. Run the validator
+
+Where: Terminal 2. The server must still be running in Terminal 1.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python validator\validate_server.py --checkpoint 2
+.\.venv\Scripts\python validator\validate_client.py
+```
+
+macOS:
+
+```bash
+.venv/bin/python validator/validate_server.py --checkpoint 2
+.venv/bin/python validator/validate_client.py
+```
+
+Example output (not yet captured from a real run):
+
+```text
+PASSED 18
+PASSED client smoke
+```
+
+`--checkpoint 2` proves that every token case is accepted or refused by the contract's rules, that a valid token reads an order, and that cancellation is still switched off and ST1's order is unchanged. It does not prove that tool permissions or customers are enforced.
+
+The client check proves that the client sends the token on every request and reports each outcome correctly. It does not prove that the server is correct. The client is graded against a fixture.
+
+### Step 9. Ready for Checkpoint 3
+
+You are ready when all of these are true:
+
+- A lookup with `token.txt` prints `RESULT status=placed order_id=ORD-10042`.
+- A lookup with no token prints `ERROR kind=unauthorized` and exits with code 3.
+- Dana can still read `ORD-10042`. You can say why that is a gap.
+- Sam's cancel of `ORD-10044` is refused, and the order is still `processing`.
+- `--checkpoint 2` passes all 18 cases, and `validate_client.py` passes.
+
+`--checkpoint 1` no longer passes. The server now refuses a call that has no token, and that is the correct behavior.
+
 ## If something goes wrong
 
 | What you see | Likely cause | What to do |
@@ -324,6 +576,9 @@ One thing to expect later: after Checkpoint 2, `--checkpoint 1` no longer passes
 | The server says that port 8000 is in use | Another program has the port, or the server is already running in another window | Close the other program or window, then start the server again. |
 | The client says it cannot reach the server | The server is not running | Start it in Terminal 1, as in Step 1. |
 | The validator prints `BLOCKED` | The server is not running | See "If you see BLOCKED". |
+| The server prints that no public key exists yet | A token has not been minted on this machine | Mint a token, then start the server again. |
+| The client prints `ERROR kind=unauthorized` for a token you minted earlier | The token lasted one hour and has expired | Mint a new token and run the command again. |
+| `token.txt` or a `.token` file shows up as a new file | Those files stay on your machine | Do not commit them. `.gitignore` already excludes them. |
 
 ## Protocol and versions
 
@@ -334,6 +589,7 @@ One thing to expect later: after Checkpoint 2, `--checkpoint 1` no longer passes
 | Endpoint | `http://127.0.0.1:8000/mcp` |
 | Python used by the server, client, validator and token script | 3.12 |
 | Python SDK pin | `mcp==2.3.0` |
+| Tested package versions | `constraints.txt` |
 
 ## References
 
