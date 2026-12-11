@@ -365,28 +365,6 @@ Where: `client/client.py`, in `run()`, at the comment that says token sending ar
 
 When `--token-file` is given, read that file with `read_token` and set `Authorization: Bearer <token>` on the shared HTTP client. Every request must carry it, including discovery.
 
-Then run discovery against the stopped server.
-
-Windows (PowerShell):
-
-```powershell
-.\.venv\Scripts\python client\client.py --token-file token.txt --discover
-```
-
-macOS:
-
-```bash
-.venv/bin/python client/client.py --token-file token.txt --discover
-```
-
-Output recorded from a real run:
-
-```text
-The client cannot reach the server at http://127.0.0.1:8000/mcp.
-```
-
-The client exits with code 1. Nothing is listening, so this run cannot show that the token was sent. The client change alone does not prove the checkpoint.
-
 ### Step 4. Make the server check the token
 
 Where: `server/server.py`.
@@ -601,7 +579,7 @@ You are ready when all of these are true:
 | The validator prints `BLOCKED` | The server is not running | See "If you see BLOCKED". |
 | The server prints that no public key exists yet | A token has not been minted on this machine | Mint a token, then start the server again. |
 | The client prints `ERROR kind=unauthorized` for a token you minted earlier | The token lasted one hour and has expired | Mint a new token and run the command again. |
-| `token.txt` or a `.token` file shows up as a new file | Those files stay on your machine | Do not commit them. `.gitignore` already excludes them. |
+| `token.txt` or a `.token` file shows up as a new file | Git ignores these files | They stay on this machine. |
 
 ## Protocol and versions
 
