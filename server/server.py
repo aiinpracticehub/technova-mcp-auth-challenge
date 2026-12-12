@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import logging
+import os
 import socket
 from typing import Annotated, Any, Literal
 
@@ -104,6 +105,9 @@ def _address_in_use(exc: OSError) -> bool:
 def _ensure_port_free() -> None:
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        # SO_REUSEADDR matches uvicorn on macOS and Linux, so TIME_WAIT is not a live listener. Windows keeps a plain bind so a real listener still fails.
+        if os.name != "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind((HOST, PORT))
     except OSError as exc:
         if _address_in_use(exc):
