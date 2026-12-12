@@ -1,7 +1,7 @@
 [
   {
     "order_id": "ORD-10042",
-    "region": "west",
+    "customer_id": "northstar",
     "status": "placed",
     "placed_at": "2026-11-20T14:03:00Z",
     "last_updated": "2026-11-20T14:03:00Z",
@@ -10,7 +10,7 @@
   },
   {
     "order_id": "ORD-10043",
-    "region": "west",
+    "customer_id": "northstar",
     "status": "shipped",
     "placed_at": "2026-11-18T09:10:00Z",
     "last_updated": "2026-11-21T12:00:00Z",
@@ -19,7 +19,7 @@
   },
   {
     "order_id": "ORD-10044",
-    "region": "east",
+    "customer_id": "harbor",
     "status": "processing",
     "placed_at": "2026-11-22T16:30:00Z",
     "last_updated": "2026-11-22T16:30:00Z",
@@ -28,7 +28,7 @@
   },
   {
     "order_id": "ORD-10045",
-    "region": "east",
+    "customer_id": "harbor",
     "status": "delivered",
     "placed_at": "2026-11-10T08:00:00Z",
     "last_updated": "2026-11-19T17:45:00Z",
@@ -37,7 +37,7 @@
   },
   {
     "order_id": "ORD-10046",
-    "region": "west",
+    "customer_id": "northstar",
     "status": "cancelled",
     "placed_at": "2026-11-15T11:00:00Z",
     "last_updated": "2026-11-16T10:20:00Z",

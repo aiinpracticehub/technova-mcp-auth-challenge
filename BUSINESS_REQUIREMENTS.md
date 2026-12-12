@@ -1,6 +1,6 @@
 # Business requirements
 
-TechNova is an online retailer. Its Customer Support team uses an AI-powered Order Assistant to check the status of customer orders and to handle cancellation requests.
+TechNova is an online retailer that sells to business customers. Northstar Office Supply and Harbor Hardware are two of them. Its Customer Support team uses an AI-powered Order Assistant to check the status of customer orders and to handle cancellation requests.
 
 At TechNova, only Customer Support employees have access to customer orders. Their permissions depend on their job responsibilities.
 
@@ -14,7 +14,7 @@ At TechNova, only Customer Support employees have access to customer orders. The
 
 Two additional business rules apply:
 
-- Customer Support works in two regions, East and West. An employee can work only with orders from their own region. A request for an order from the other region is refused, even when the order number is real.
+- Each Customer Support employee is assigned to one customer and can work only with that customer's orders. To anyone else, another customer's order looks the same as an order that does not exist.
 - Only orders with a status of Placed or Processing can be cancelled.
 
 A refused request must not change any order data.

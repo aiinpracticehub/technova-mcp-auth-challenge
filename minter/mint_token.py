@@ -93,7 +93,7 @@ def _cli_claims(args: argparse.Namespace, now: int) -> dict:
         "iat": now,
         "exp": now + 3600,
         "scope": args.scope,
-        "region": args.region,
+        "customer_id": args.customer_id,
     }
 
 
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Mint one localhost-only TechNova test token.")
     parser.add_argument("--sub", default="emp-100")
     parser.add_argument("--scope", default="tools.read")
-    parser.add_argument("--region", default="west")
+    parser.add_argument("--customer-id", default="northstar")
     args = parser.parse_args(argv)
     token = sign_token(_cli_claims(args, int(time.time())))
     print(token)

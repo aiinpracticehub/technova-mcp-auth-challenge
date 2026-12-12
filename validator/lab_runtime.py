@@ -50,10 +50,10 @@ def issue_token(spec: dict[str, Any] | None, *, now: int) -> str | None:
     elif spec.get("exp") == "now":
         # Valid means now < exp, and leeway is zero. exp == now is already expired; clock skew must not extend it.
         claims["exp"] = now
-    region = spec.get("region", "west")
-    # A null region omits the claim. The resource server must fail closed for a missing or invalid region.
-    if region is not None:
-        claims["region"] = region
+    customer_id = spec.get("customer_id", "northstar")
+    # null omits the claim. Every other JSON value, including "" and a list, is sent unchanged.
+    if customer_id is not None:
+        claims["customer_id"] = customer_id
     if spec.get("scope_as") == "int":
         claims["scope"] = 123
     omit = set(spec.get("omit") or [])
@@ -71,6 +71,10 @@ class Exchange:
     status_line: str | None = None
     www_authenticate: str | None = None
     from_extensions: bool = False
+    request_id: Any = None
+    request_id_seen: bool = False
+    content_type: str | None = None
+    body_bytes: bytes | None = None
 
 
 @dataclass
@@ -96,8 +100,13 @@ class Capture:
         order_id = None
         arguments_present = False
         name_mismatch = False
+        exchange_request_id = None
+        exchange_request_seen = False
         if isinstance(body, dict):
             method = body.get("method") or header_method
+            if "id" in body:
+                exchange_request_id = body.get("id")
+                exchange_request_seen = True
             params = body.get("params")
             if isinstance(params, dict):
                 # Scope follows params.name. Mcp-Name may only confirm it, and cannot supply a missing body name.
@@ -116,6 +125,8 @@ class Capture:
             order_id=order_id,
             arguments_present=arguments_present,
             name_mismatch=name_mismatch,
+            request_id=exchange_request_id,
+            request_id_seen=exchange_request_seen,
         )
         self._pending[exchange_id] = exchange
         self.exchanges.append(exchange)
@@ -134,6 +145,12 @@ class Capture:
         wanted = b"www-authenticate"
         values = [value.decode("latin-1") for key, value in response.headers.raw if key.lower() == wanted]
         exchange.www_authenticate = values[0] if values else None
+        exchange.content_type = response.headers.get("content-type")
+        # application/json is buffered here. httpx keeps those bytes, and the SDK reads the same content.
+        # Any other type is left unread so the SDK handles it as it does today.
+        media_type = (exchange.content_type or "").split(";", 1)[0].strip().lower()
+        if exchange.method == "tools/call" and media_type == "application/json":
+            exchange.body_bytes = await response.aread()
 
 
 def _connection_refused(exc: BaseException, seen: set[int] | None = None) -> bool:
@@ -182,6 +199,10 @@ class CallOutcome:
     from_extensions: bool
     body: dict[str, Any] | None
     mcp_error: dict[str, Any] | None
+    content_type: str | None = None
+    raw_body: bytes | None = None
+    request_id: Any = None
+    request_id_seen: bool = False
 
 
 def _dump_result(result: Any) -> dict[str, Any]:
@@ -248,4 +269,8 @@ async def mcp_operation(token: str | None, *, tool: str | None, arguments: dict[
         from_extensions=False if selected is None else selected.from_extensions,
         body=body,
         mcp_error=mcp_error,
+        content_type=None if selected is None else selected.content_type,
+        raw_body=None if selected is None else selected.body_bytes,
+        request_id=None if selected is None else selected.request_id,
+        request_id_seen=False if selected is None else selected.request_id_seen,
     )

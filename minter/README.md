@@ -26,8 +26,8 @@ LOCALHOST-ONLY TEST CREDENTIAL. UNSUITABLE FOR PRODUCTION.
 
 The test signing key stays on this machine, under `minter/keys/`. The server reads `contract/public_key.pem` only. Do not copy a private key into `server/`.
 
-`mint_token.py` defaults to a valid token: `sub=emp-100`, `scope=tools.read`, `region=west`, `iss=https://auth.technova.local/`, `aud=http://127.0.0.1:8000/mcp`, `iat` now, and `exp` one hour later.
+`mint_token.py` defaults to a valid token: `sub=emp-100`, `scope=tools.read`, `customer_id=northstar`, `iss=https://auth.technova.local/`, `aud=http://127.0.0.1:8000/mcp`, `iat` now, and `exp` one hour later.
 
-Flags: `--sub`, `--scope`, `--region`.
+Flags: `--sub`, `--scope`, `--customer-id`. The default customer is `northstar`.
 
 The validator builds the refusal cases. This program does not.

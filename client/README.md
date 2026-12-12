@@ -1,48 +1,45 @@
-# Client starter
+# Client
 
-You complete the TODOs in `client.py`. The client never mints a token.
+This folder holds a small command-line program that calls the MCP server. It is provided and it works. You first use it in [Checkpoint 1](../README.md#checkpoint-1-run-the-starter-and-look-up-one-order). In Checkpoint 2 you make it send a token.
 
-Use Python 3.12 for this lab. Tested with Python 3.12.5 on Windows and macOS. Install `mcp==2.3.0` from `requirements.txt` when you implement the TODOs.
+Run the client from the repository folder, not from this folder.
 
-Windows (PowerShell), from this directory:
+Windows (PowerShell):
 
 ```powershell
-..\.venv\Scripts\python client.py --endpoint http://127.0.0.1:8000/mcp --token-file ..\token.txt --discover
-..\.venv\Scripts\python client.py --endpoint http://127.0.0.1:8000/mcp --token-file ..\token.txt --tool get_order_status --order-id ORD-10042
-..\.venv\Scripts\python client.py --endpoint http://127.0.0.1:8000/mcp --tool get_order_status --order-id ORD-10042
+.\.venv\Scripts\python client\client.py --discover
+.\.venv\Scripts\python client\client.py --tool get_order_status --order-id ORD-10042
 ```
 
-macOS, from this directory:
+macOS:
 
 ```bash
-../.venv/bin/python client.py --endpoint http://127.0.0.1:8000/mcp --token-file ../token.txt --discover
-../.venv/bin/python client.py --endpoint http://127.0.0.1:8000/mcp --token-file ../token.txt --tool get_order_status --order-id ORD-10042
-../.venv/bin/python client.py --endpoint http://127.0.0.1:8000/mcp --tool get_order_status --order-id ORD-10042
+.venv/bin/python client/client.py --discover
+.venv/bin/python client/client.py --tool get_order_status --order-id ORD-10042
 ```
 
-| Exit | Meaning |
-|---|---|
-| 0 | Success |
-| 2 | Usage error |
-| 3 | HTTP 401 |
-| 4 | HTTP 403 |
-| 5 | MCP tool error, including schema-invalid arguments |
-| 1 | Any other failure |
-
-Stdout is exactly one of these lines:
+The client prints exactly one line on standard output. It is one of these forms:
 
 ```text
 RESULT discovered=get_order_status,cancel_order
 RESULT status=placed order_id=ORD-10042
-ERROR kind=tool_error code=not_cancellable
+ERROR kind=tool_error
+ERROR kind=tool_error code=order_not_found
 ERROR kind=unauthorized
 ERROR kind=forbidden
 ```
 
-Put human-readable detail on stderr.
+Any explanation for a person goes to the error stream, so the one line stays easy for a program to read.
 
-The high-level MCP client result does not include the HTTP status line. Exit 3 and exit 4 depend on the transport status and the `WWW-Authenticate` challenge. The bearer token has to be present on every MCP request when `--token-file` is set.
+The exit code tells a script what happened:
 
-A successful cancellation changes the server's memory. Restart the server before you run that call again. The root `README.md` states when a validator run needs the same restart.
+| Exit | Meaning |
+|---|---|
+| 0 | Success |
+| 2 | The command line was wrong |
+| 3 | The server answered HTTP 401 |
+| 4 | The server answered HTTP 403 |
+| 5 | The tool answered with an error |
+| 1 | Any other failure |
 
-This starter returns exit 1 until the TODOs are done. That is intentional.
+The `--token-file` option exists already. The client does not send a token until you complete Checkpoint 2.

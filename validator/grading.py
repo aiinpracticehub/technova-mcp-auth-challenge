@@ -211,6 +211,19 @@ def _schema_enum(schema: dict[str, Any]) -> list[Any] | None:
     return None
 
 
+def _schema_pattern(schema: dict[str, Any]) -> str | None:
+    if isinstance(schema.get("pattern"), str):
+        return schema["pattern"]
+    for combiner in ("anyOf", "oneOf"):
+        branches = schema.get(combiner)
+        if not isinstance(branches, list):
+            continue
+        for branch in branches:
+            if isinstance(branch, dict) and branch.get("type") != "null" and isinstance(branch.get("pattern"), str):
+                return branch["pattern"]
+    return None
+
+
 def _schema_format(schema: dict[str, Any]) -> str | None:
     if isinstance(schema.get("format"), str):
         return schema["format"]
@@ -236,6 +249,9 @@ def _property_problems(label: str, expected: dict[str, Any], actual: Any) -> lis
     expected_format = _schema_format(expected)
     if expected_format is not None and _schema_format(actual) != expected_format:
         problems.append(f"{label} format is {_schema_format(actual)!r}")
+    expected_pattern = _schema_pattern(expected)
+    if expected_pattern is not None and _schema_pattern(actual) != expected_pattern:
+        problems.append(f"{label} pattern is {_schema_pattern(actual)!r}")
     return problems
 
 
@@ -250,11 +266,6 @@ def _input_problems(name: str, expected: dict[str, Any], actual: Any) -> list[st
     expected_order = (expected.get("properties") or {}).get("order_id")
     actual_properties = actual.get("properties") if isinstance(actual.get("properties"), dict) else {}
     problems.extend(_property_problems(f"{name} order_id", expected_order, actual_properties.get("order_id")))
-    expected_pattern = expected_order.get("pattern") if isinstance(expected_order, dict) else None
-    actual_order = actual_properties.get("order_id")
-    actual_pattern = actual_order.get("pattern") if isinstance(actual_order, dict) else None
-    if actual_pattern != expected_pattern:
-        problems.append(f"{name} order_id pattern is {actual_pattern!r}")
     return problems
 
 
@@ -330,4 +341,258 @@ def cancelled_problems(observed: dict[str, Any], canonical: dict[str, Any], subj
         problems.append("last_updated is not equal to cancelled_at")
     if last_updated is None or prior is None or last_updated <= prior:
         problems.append("last_updated did not advance")
+    return problems
+
+
+class DuplicateMember(Exception):
+    """A JSON object repeated a member. The path names that member."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        super().__init__(path)
+
+
+def _skip_ws(text: str, index: int) -> int:
+    while index < len(text) and text[index] in " \t\r\n":
+        index += 1
+    return index
+
+
+def _read_json_value(text: str, index: int, path: str) -> tuple[Any, int]:
+    """Parse one JSON value and reject a repeated object member at any depth."""
+    index = _skip_ws(text, index)
+    if index >= len(text):
+        raise json.JSONDecodeError("Expected a JSON value", text, index)
+    if text[index] == "{":
+        return _read_json_object(text, index, path)
+    if text[index] == "[":
+        return _read_json_array(text, index, path)
+    try:
+        return json.JSONDecoder().raw_decode(text, index)
+    except json.JSONDecodeError:
+        raise
+
+
+def _read_json_object(text: str, index: int, path: str) -> tuple[dict[str, Any], int]:
+    index = _skip_ws(text, index + 1)
+    found: dict[str, Any] = {}
+    if index < len(text) and text[index] == "}":
+        return found, index + 1
+    while index < len(text):
+        index = _skip_ws(text, index)
+        key, index = json.JSONDecoder().raw_decode(text, index)
+        if not isinstance(key, str):
+            raise json.JSONDecodeError("Object member name is not a string", text, index)
+        index = _skip_ws(text, index)
+        if index >= len(text) or text[index] != ":":
+            raise json.JSONDecodeError("Expected ':' after an object member", text, index)
+        child = _child_path(path, key)
+        value, index = _read_json_value(text, index + 1, child)
+        if key in found:
+            raise DuplicateMember(child)
+        found[key] = value
+        index = _skip_ws(text, index)
+        if index < len(text) and text[index] == ",":
+            index += 1
+            continue
+        if index < len(text) and text[index] == "}":
+            return found, index + 1
+        raise json.JSONDecodeError("Expected ',' or '}' in an object", text, index)
+    raise json.JSONDecodeError("Unclosed object", text, index)
+
+
+def _read_json_array(text: str, index: int, path: str) -> tuple[list[Any], int]:
+    index = _skip_ws(text, index + 1)
+    items: list[Any] = []
+    if index < len(text) and text[index] == "]":
+        return items, index + 1
+    where = path or "$"
+    while index < len(text):
+        value, index = _read_json_value(text, index, f"{where}[{len(items)}]")
+        items.append(value)
+        index = _skip_ws(text, index)
+        if index < len(text) and text[index] == ",":
+            index += 1
+            continue
+        if index < len(text) and text[index] == "]":
+            return items, index + 1
+        raise json.JSONDecodeError("Expected ',' or ']' in an array", text, index)
+    raise json.JSONDecodeError("Unclosed array", text, index)
+
+
+def parse_denial_json(raw: bytes) -> Any:
+    """Parse denial bytes. A repeated object member raises DuplicateMember."""
+    text = raw.decode("utf-8")
+    value, index = _read_json_value(text, 0, "")
+    index = _skip_ws(text, index)
+    if index != len(text):
+        raise json.JSONDecodeError("Trailing data after the JSON value", text, index)
+    return value
+
+
+def load_protocol_allowlist() -> list[dict[str, Any]]:
+    """Return the shipped protocol-field allowlist."""
+    path = Path(__file__).resolve().parents[1] / "contract" / "denial-protocol-fields.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    found = document.get("allowlist", [])
+    return list(found) if isinstance(found, list) else []
+
+
+def expected_order_not_found_result(order_id: str) -> dict[str, Any]:
+    """The only application result for a missing or refused order."""
+    text = f"No order {order_id} exists."
+    return {
+        "resultType": "complete",
+        "content": [{"type": "text", "text": text}],
+        "structuredContent": {"error_code": "order_not_found", "message": text},
+        "isError": True,
+    }
+
+
+def _json_type_name(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, dict):
+        return "object"
+    if isinstance(value, list):
+        return "array"
+    return type(value).__name__
+
+
+def _child_path(path: str, key: str) -> str:
+    return f"{path}.{key}" if path else key
+
+
+def compare_json(expected: Any, actual: Any, path: str) -> list[str]:
+    """Type-aware equality. true, 1, and 1.0 are different values."""
+    if type(expected) is not type(actual):
+        where = path or "$"
+        return [f"{where} JSON type is {_json_type_name(actual)}, expected {_json_type_name(expected)}"]
+    if isinstance(expected, dict):
+        problems = []
+        for key in expected:
+            child = _child_path(path, str(key))
+            if key not in actual:
+                problems.append(f"{child} is missing")
+            else:
+                problems.extend(compare_json(expected[key], actual[key], child))
+        return problems
+    if isinstance(expected, list):
+        where = path or "$"
+        if len(actual) != len(expected):
+            return [f"{where} length is {len(actual)}, expected {len(expected)}"]
+        problems = []
+        for index, item in enumerate(expected):
+            problems.extend(compare_json(item, actual[index], f"{where}[{index}]"))
+        return problems
+    if expected != actual:
+        return [f"{path or '$'} is {actual!r}"]
+    return []
+
+
+def _allowlist_entry(path: str, allowlist: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for entry in allowlist:
+        if isinstance(entry, dict) and entry.get("path") == path:
+            return entry
+    return None
+
+
+def _allowlist_value_problems(path: str, value: Any, entry: dict[str, Any]) -> list[str]:
+    expected_type = entry.get("type")
+    actual_type = _json_type_name(value)
+    if actual_type != expected_type:
+        return [f"{path} JSON type is {actual_type}, expected {expected_type}"]
+    expected_value = entry.get("value")
+    if isinstance(expected_value, (dict, list)) and type(value) is type(expected_value):
+        problems = compare_json(expected_value, value, path)
+        problems.extend(_extra_member_problems(expected_value, value, path, [], set()))
+        return problems
+    if type(value) is not type(expected_value) or value != expected_value:
+        return [f"{path} is {value!r}"]
+    return []
+
+
+def _extra_member_problems(
+    expected: Any,
+    actual: Any,
+    path: str,
+    allowlist: list[dict[str, Any]],
+    seen: set[str],
+) -> list[str]:
+    if isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual):
+        problems = []
+        where = path or "$"
+        for index, item in enumerate(expected):
+            problems.extend(_extra_member_problems(item, actual[index], f"{where}[{index}]", allowlist, seen))
+        return problems
+    if not isinstance(expected, dict) or not isinstance(actual, dict):
+        return []
+    problems = []
+    for key, value in actual.items():
+        child = _child_path(path, str(key))
+        if key not in expected:
+            entry = _allowlist_entry(child, allowlist)
+            if entry is None:
+                problems.append(f"{child} is unexpected")
+                continue
+            seen.add(child)
+            problems.extend(_allowlist_value_problems(child, value, entry))
+            continue
+        problems.extend(_extra_member_problems(expected[key], value, child, allowlist, seen))
+    return problems
+
+
+def raw_order_not_found_problems(
+    *,
+    status_code: int | None,
+    content_type: str | None,
+    raw_body: bytes | None,
+    request_id: Any,
+    request_id_seen: bool,
+    order_id: str,
+    allowlist: list[dict[str, Any]] | None = None,
+) -> list[str]:
+    """Grade the bytes of a fixed order_not_found response, before the SDK parses them."""
+    problems: list[str] = []
+    if status_code != 200:
+        problems.append(f"HTTP status is {status_code!r}, expected 200")
+    media_type = (content_type or "").split(";", 1)[0].strip().lower()
+    if media_type != "application/json":
+        problems.append(f"content type is {content_type!r}")
+        return problems
+    if raw_body is None:
+        problems.append("response body was not captured")
+        return problems
+    try:
+        actual = parse_denial_json(raw_body)
+    except DuplicateMember as exc:
+        problems.append(f"{exc.path} is duplicated")
+        return problems
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        problems.append("response body is not JSON")
+        return problems
+    if not isinstance(actual, dict):
+        problems.append("response body is not an object")
+        return problems
+    if not request_id_seen:
+        problems.append("request id was not captured")
+        return problems
+    expected = {
+        "jsonrpc": "2.0",
+        "id": request_id,
+        "result": expected_order_not_found_result(order_id),
+    }
+    chosen = load_protocol_allowlist() if allowlist is None else list(allowlist)
+    problems.extend(compare_json(expected, actual, ""))
+    seen: set[str] = set()
+    problems.extend(_extra_member_problems(expected, actual, "", chosen, seen))
+    for entry in chosen:
+        if isinstance(entry, dict) and entry.get("present") and entry.get("path") not in seen:
+            problems.append(f"{entry.get('path')} is missing")
     return problems

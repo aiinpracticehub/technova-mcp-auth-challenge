@@ -99,11 +99,11 @@ def _tool_result(call_id: object, *, error_code: str | None) -> dict:
         }
     else:
         result = {
-            "content": [{"type": "text", "text": "Order ORD-10042 is placed (west)."}],
+            "content": [{"type": "text", "text": "Order ORD-10042 is placed (northstar)."}],
             "structuredContent": {
                 "order_id": "ORD-10042",
                 "status": "placed",
-                "region": "west",
+                "customer_id": "northstar",
                 "placed_at": "2026-11-20T14:03:00Z",
                 "last_updated": "2026-11-20T14:03:00Z",
                 "cancelled_by": None,
@@ -239,7 +239,7 @@ def _grade_process(case: dict, code: int, stdout: str, records: list[dict], toke
 async def run_smoke(port: int, client: Path = CLIENT) -> int:
     fixture = CaptureFixture()
     server, task = await _serve(fixture, port)
-    token = issue_token({"sub": "emp-100", "scope": "tools.read", "region": "west"}, now=int(time.time()))
+    token = issue_token({"sub": "emp-100", "scope": "tools.read", "customer_id": "northstar"}, now=int(time.time()))
     failed = 0
     try:
         cases = json.loads(SMOKE_PATH.read_text(encoding="utf-8"))

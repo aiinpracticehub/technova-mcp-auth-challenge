@@ -1,0 +1,15 @@
+{
+  "allowlist": [
+    {
+      "path": "result._meta",
+      "present": true,
+      "type": "object",
+      "value": {
+        "io.modelcontextprotocol/serverInfo": {
+          "name": "technova-order-assistant",
+          "version": ""
+        }
+      }
+    }
+  ]
+}
