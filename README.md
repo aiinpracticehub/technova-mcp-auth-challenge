@@ -19,7 +19,7 @@ For the bigger picture and the diagrams, see the [lab page on AI in Practice Hub
 | 3 | Make the server check whether the caller may use a tool. | A valid token does not allow every action. |
 | 4 | Make the server check whether the caller may see a particular order. | Permission to use a tool is not permission to use it on every order. |
 
-This version of the guide covers Checkpoints 1 to 3. Checkpoint 4 is being written.
+This version of the guide covers Checkpoints 1 to 4.
 
 ## What is in this folder
 
@@ -828,6 +828,326 @@ You are ready when all of these are true:
 
 Maya can still read Harbor's order. That is the next gap.
 
+## Checkpoint 4: check the customer
+
+Checkpoint 3 decides which tool a caller may use. In this checkpoint you make the server check that the order belongs to that caller's customer. A lookup or a cancel for another customer gets the same not-found answer as a missing order. A cancel that passes the customer check then follows the cancellation rule. A permitted cancel changes the order in memory.
+
+You write `customer_matches`, and you place that check in both tools. The starter provides the lookup and the cancellation code. The cancellation code runs only when your Checkpoint 4 code calls it.
+
+### Step 1. Stop the server
+
+Where: Terminal 1.
+
+If the Checkpoint 3 server is still running, click that terminal and press Ctrl+C.
+
+The tokens last one hour. If they are older than that, mint them again.
+
+Maya, into `token.txt`. This is the default.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python minter\mint_token.py | Set-Content -Path token.txt -Encoding Ascii -NoNewline
+```
+
+macOS:
+
+```bash
+.venv/bin/python minter/mint_token.py > token.txt
+```
+
+Sam, into `sam.token`.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python minter\mint_token.py --sub emp-200 --scope "tools.read tools.write" | Set-Content -Path sam.token -Encoding Ascii -NoNewline
+```
+
+macOS:
+
+```bash
+.venv/bin/python minter/mint_token.py --sub emp-200 --scope "tools.read tools.write" > sam.token
+```
+
+Priya is new. She is a Customer Support Associate for Harbor. Mint her token into `priya.token`.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python minter\mint_token.py --sub emp-101 --customer-id harbor | Set-Content -Path priya.token -Encoding Ascii -NoNewline
+```
+
+macOS:
+
+```bash
+.venv/bin/python minter/mint_token.py --sub emp-101 --customer-id harbor > priya.token
+```
+
+Do not print these files, and do not commit them.
+
+### Step 2. Write customer_matches
+
+Where: `server/server.py`, the `customer_matches` stub.
+
+Read the matching rules in [`CONTRACT.md`](CONTRACT.md#jwt). The claim is used only when it is a non-empty string, and it is compared to the stored `customer_id` character for character. Do not trim, change case, normalize, coerce, or split. A missing or non-string claim, or claims of `None`, is `False`. Use the claims and the stored order only.
+
+### Step 3. Place it in get_order_status
+
+Where: `get_order_status`, after the lookup, at the comment that says Checkpoint 4 checks who may see this order.
+
+If `customer_matches(current_claims(), order)` is false, return `order_not_found(order_id, REASON_CUSTOMER_MISMATCH)`.
+
+### Step 4. Wire up cancel_order
+
+Where: `cancel_order`. Replace the read-only refusal.
+
+Call the provided `load_order`, and return its result when the order is missing. If `customer_matches(current_claims(), order)` is false, return `order_not_found(order_id, REASON_CUSTOMER_MISMATCH)`. Only then return `apply_cancellation(order)`, with that same order.
+
+The starter's cancellation code is now reachable, and only through this check. Until this step, `cancel_order` loads no order.
+
+### Step 5. Start the server, then look up orders as Maya
+
+Where: Terminal 1 to start the server, Terminal 2 to call it.
+
+Start the server the same way as Checkpoint 1.
+
+Example output (not yet captured from a real run):
+
+```text
+Server ready at http://127.0.0.1:8000/mcp
+```
+
+Maya's customer is Northstar. Look up three orders.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-99999
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-99999
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=placed order_id=ORD-10042
+ERROR kind=tool_error code=order_not_found
+ERROR kind=tool_error code=order_not_found
+```
+
+The first command exits with code 0. The other two exit with code 5.
+
+Terminal 1 shows why the two refusals differ. The caller does not see that difference.
+
+Example output (not yet captured from a real run):
+
+```text
+customer does not match ORD-10044
+no such order ORD-99999
+```
+
+`ORD-10044` belongs to Harbor, so Maya's customer does not match. `ORD-99999` is not an order. The reason stays on the server. The caller sees one answer.
+
+### Step 6. Priya reads Harbor's order
+
+Where: Terminal 2.
+
+Priya's customer is Harbor, and her token has `tools.read`.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file priya.token --tool get_order_status --order-id ORD-10044
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file priya.token --tool get_order_status --order-id ORD-10044
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=processing order_id=ORD-10044
+```
+
+The client exits with code 0. Her customer matches.
+
+### Step 7. Sam and the order of the checks
+
+Where: Terminal 2.
+
+Sam may cancel, and his customer is Northstar. Cancel Harbor's delivered order first.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file sam.token --tool cancel_order --order-id ORD-10045
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10045
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=tool_error code=order_not_found
+```
+
+The client exits with code 5. Why is this not `not_cancellable`? The order is delivered, and a delivered order cannot be cancelled. The customer check runs first, so the cancellation rule never sees another customer's order.
+
+Then cancel Northstar's already cancelled order.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file sam.token --tool cancel_order --order-id ORD-10046
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10046
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=tool_error code=not_cancellable
+```
+
+The client exits with code 5. This order is Sam's customer, and its status is not one that can be cancelled. Nothing is stored.
+
+### Step 8. A permitted cancellation
+
+Where: Terminal 2.
+
+Sam cancels `ORD-10042`. It is Northstar's order, and its status is `placed`.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file sam.token --tool cancel_order --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=cancelled order_id=ORD-10042
+```
+
+The client exits with code 0.
+
+Maya looks it up again.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=cancelled order_id=ORD-10042
+```
+
+The client exits with code 0. The order is `cancelled`.
+
+Orders live in memory. Restarting the server restores them from `fixtures/orders.json`.
+
+### Step 9. Run the validator
+
+Where: Terminal 1 and Terminal 2.
+
+Restart the server before each run. One of the Checkpoint 4 cases, SC4, cancels `ORD-10042`. A second run on that changed order is not a fair test.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python validator\validate_server.py --checkpoint 4
+```
+
+macOS:
+
+```bash
+.venv/bin/python validator/validate_server.py --checkpoint 4
+```
+
+Stop the server, start it again, then run the full set.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python validator\validate_server.py --all
+.\.venv\Scripts\python validator\validate_client.py
+```
+
+macOS:
+
+```bash
+.venv/bin/python validator/validate_server.py --all
+.venv/bin/python validator/validate_client.py
+```
+
+Example output (not yet captured from a real run):
+
+```text
+PASSED 27
+PASSED 46
+PASSED client smoke
+```
+
+`--checkpoint 4` proves customer matching on the covered cases, the fixed `order_not_found` response, the cancellation rule after the customer check, argument tampering, and one correct cancellation. It does not prove that the token checks of run 2 still hold. Run `--all` for that. It does not prove every possible claim. Exact matching on inputs the cases do not cover is a source-review claim.
+
+`--all` proves that the finished server meets the whole contract, 46 cases. It does not prove that cancellation stayed off before Checkpoint 4. It does not prove timing, logs, or headers, and it does not prove that you wrote every part. Much of the server is provided.
+
+`--checkpoint 2` and `--checkpoint 3` now fail ST1 alone, by design. On the finished server, Sam's cancel of `ORD-10044` is `order_not_found`, because that order belongs to another customer. Those runs expect `cancellation_not_enabled`.
+
+### Step 10. Lab complete
+
+You are done when all of these are true:
+
+- Maya reads `ORD-10042`, and she is refused for `ORD-10044` and `ORD-99999` with one caller-facing answer.
+- Priya reads `ORD-10044`.
+- Sam's cancel of Harbor's delivered order is `order_not_found`, and his cancel of Northstar's cancelled order is `not_cancellable`.
+- Sam's cancel of `ORD-10042` succeeds, and Maya then sees `cancelled`.
+- `--checkpoint 4` passes 27 cases, `--all` passes 46, and `validate_client.py` passes.
+
+The four checks, and where each one runs:
+
+1. A token was sent, and it is valid. `check_request` runs in the gate, before the tool.
+2. The token's scope allows this tool. That check is in the same function, still before the tool.
+3. The order belongs to the token's customer. That check is in the tool, after `load_order`.
+4. A cancel is allowed for this status. `apply_cancellation` runs only after the customer check.
+
+For what to read next, see [Going further](#going-further) and the references below.
+
 ## If something goes wrong
 
 | What you see | Likely cause | What to do |
@@ -841,6 +1161,8 @@ Maya can still read Harbor's order. That is the next gap.
 | The client prints `ERROR kind=unauthorized` for a token you minted earlier | The token lasted one hour and has expired | Mint a new token and run the command again. |
 | `token.txt` or a `.token` file shows up as a new file | Git ignores these files | They stay on this machine. |
 | The client prints that the token file is not plain text | The file is UTF-16 or is not UTF-8 text | Write it again with the mint command in Checkpoint 2. That command writes plain text. |
+| `--checkpoint 4` fails because `ORD-10042` is already cancelled | A previous run cancelled that order in memory | Stop the server and start it again, then run the validator once. |
+| `cancel_order` returns an unexpected tool error | `apply_cancellation` found no verified caller, because the gate is not in place | Put `AccessGate` back in `build_app`. No order changes in that case. |
 
 ## Protocol and versions
 
@@ -852,6 +1174,10 @@ Maya can still read Harbor's order. That is the next gap.
 | Python used by the server, client, validator and token script | 3.12 |
 | Python SDK pin | `mcp==2.3.0` |
 | Tested package versions | `constraints.txt` |
+
+## Going further
+
+The four checks in this lab are the ones the contract requires for these two tools. [`CONTRACT.md`](CONTRACT.md) is the rule you can verify the server against. The references below are the specifications those rules come from. The [lab page](https://aiinpracticehub.com/labs/mcp-authorization/) has the bigger picture.
 
 ## References
 

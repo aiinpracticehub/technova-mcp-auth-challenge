@@ -2,8 +2,9 @@
 """TechNova order server.
 
 The server answers on this machine only. It lists two tools and reads orders
-from memory. It does not change an order. The checks that decide who is calling
-are added in Checkpoints 2 to 4.
+from memory. It does not change an order on its own. The provided cancellation
+code runs only when the Checkpoint 4 code calls it. The checks that decide who
+is calling are added in Checkpoints 2 to 4.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import errno
 import logging
 import os
 import socket
+from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
 import jwt
@@ -75,6 +77,7 @@ def _tool_error(code: str, message: str) -> CallToolResult:
 # The caller passes one of these constants. The console shows the constant and the order number.
 REASON_NO_SUCH_ORDER = "no such order"
 REASON_CUSTOMER_MISMATCH = "customer does not match"
+CANCELLABLE = {"placed", "processing"}
 
 
 def order_not_found(order_id: str, reason: str) -> CallToolResult:
@@ -86,6 +89,56 @@ def order_not_found(order_id: str, reason: str) -> CallToolResult:
     """
     print(f"{reason} {order_id}", flush=True)
     return _tool_error("order_not_found", f"No order {order_id} exists.")
+
+
+def load_order(order_id: str) -> dict[str, Any] | CallToolResult:
+    """Return the stored order, or the not-found response when it is missing."""
+    order = ORDERS.get(order_id)
+    if order is None:
+        return order_not_found(order_id, REASON_NO_SUCH_ORDER)
+    return order
+
+
+def customer_matches(claims: dict[str, Any] | None, order: dict[str, Any]) -> bool:
+    """Decide whether this caller may see this order. See the matching rules in CONTRACT.md.
+
+    Return True only when claims["customer_id"] is a non-empty string and equals
+    the stored customer_id character for character. Do not trim, change case,
+    normalize, coerce, or split. A missing or non-string claim, or claims of
+    None, is False. Use the claims and the stored order only.
+    """
+    raise NotImplementedError("Checkpoint 4")
+
+
+def _utc_now_z() -> str:
+    """The current UTC time, to the second, ending in Z."""
+    return datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def apply_cancellation(order: dict[str, Any]) -> CallToolResult | CancelledOrder:
+    """Apply the cancellation rule. Checkpoint 4 is the only caller.
+
+    The verified caller is read first. A missing caller fails closed before the
+    order's status is checked or changed. The exception is raised inside the
+    tool handler, where the SDK turns it into a tool error.
+    """
+    claims = current_claims()
+    subject = claims.get("sub") if isinstance(claims, dict) else None
+    if not isinstance(subject, str) or not subject:
+        raise RuntimeError("No verified caller is bound.")
+    if order["status"] not in CANCELLABLE:
+        return _tool_error("not_cancellable", "Order is not in a cancellable status.")
+    stamp = _utc_now_z()
+    order["status"] = "cancelled"
+    order["cancelled_by"] = subject
+    order["cancelled_at"] = stamp
+    order["last_updated"] = stamp
+    return CancelledOrder(
+        order_id=order["order_id"],
+        status="cancelled",
+        cancelled_by=subject,
+        cancelled_at=stamp,
+    )
 
 
 def _read_only_cancel() -> CallToolResult:
@@ -155,12 +208,11 @@ def build_app() -> ASGIApp:
     description="Return the current status of a TechNova order the caller is authorized to view.",
 )
 async def get_order_status(order_id: OrderId) -> OrderStatus:
-    # A later slice checks permission for this tool here, before it runs.
-    order: dict[str, Any] | None = ORDERS.get(order_id)
-    if order is None:
-        return order_not_found(order_id, REASON_NO_SUCH_ORDER)  # type: ignore[return-value]
-    # A later slice checks who may see this order here, after it is loaded.
-    return OrderStatus.model_validate(order)
+    loaded = load_order(order_id)
+    if isinstance(loaded, CallToolResult):
+        return loaded  # type: ignore[return-value]
+    # Checkpoint 4 checks who may see this order here, after it is loaded.
+    return OrderStatus.model_validate(loaded)
 
 
 @mcp.tool(
@@ -168,9 +220,8 @@ async def get_order_status(order_id: OrderId) -> OrderStatus:
     description="Cancel a TechNova order the caller is authorized to cancel.",
 )
 async def cancel_order(order_id: OrderId) -> CancelledOrder:
-    # A later slice checks permission for this tool here, before it runs.
-    # It will load the order next, and only then check who may change it.
-    # The schema already checked order_id. This slice does not look it up.
+    # Checkpoint 4 calls load_order, refuses another customer's order, and only
+    # then returns apply_cancellation with that same order. This slice does not.
     return _read_only_cancel()  # type: ignore[return-value]
 
 
