@@ -912,7 +912,7 @@ Where: Terminal 1 to start the server, Terminal 2 to call it.
 
 Start the server the same way as Checkpoint 1.
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 Server ready at http://127.0.0.1:8000/mcp
@@ -936,7 +936,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-99999
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=placed order_id=ORD-10042
@@ -948,7 +948,7 @@ The first command exits with code 0. The other two exit with code 5.
 
 Terminal 1 shows why the two refusals differ. The caller does not see that difference.
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 customer does not match ORD-10044
@@ -975,7 +975,7 @@ macOS:
 .venv/bin/python client/client.py --token-file priya.token --tool get_order_status --order-id ORD-10044
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=processing order_id=ORD-10044
@@ -1001,7 +1001,7 @@ macOS:
 .venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10045
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=tool_error code=order_not_found
@@ -1023,7 +1023,7 @@ macOS:
 .venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10046
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=tool_error code=not_cancellable
@@ -1049,7 +1049,7 @@ macOS:
 .venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=cancelled order_id=ORD-10042
@@ -1071,7 +1071,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=cancelled order_id=ORD-10042
@@ -1115,11 +1115,89 @@ macOS:
 .venv/bin/python validator/validate_client.py
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
+PASS AD1 HTTP/1.1 200 OK
+PASS RB1 HTTP/1.1 200 OK
+PASS RB2 HTTP/1.1 200 OK
+PASS RB3 HTTP/1.1 200 OK
+PASS RB4 HTTP/1.1 200 OK
+PASS RB5 HTTP/1.1 200 OK
+PASS RB6 HTTP/1.1 200 OK
+PASS RB7 HTTP/1.1 200 OK
+PASS RB7-cancel HTTP/1.1 200 OK
+PASS RB8 HTTP/1.1 200 OK
+PASS RB9 HTTP/1.1 200 OK
+PASS RB9-empty HTTP/1.1 200 OK
+PASS RB9-list HTTP/1.1 200 OK
+PASS RB9-single HTTP/1.1 200 OK
+PASS RB9-joined HTTP/1.1 200 OK
+PASS RB9-prefix HTTP/1.1 200 OK
+PASS RB9-padded HTTP/1.1 200 OK
+PASS RB9-case HTTP/1.1 200 OK
+PASS RB10 HTTP/1.1 200 OK
+PASS RB10-type HTTP/1.1 200 OK
+PASS RB10-missing HTTP/1.1 200 OK
+PASS RB10b-i HTTP/1.1 200 OK
+PASS RB10b-ii HTTP/1.1 200 OK
+PASS RB10b-iii HTTP/1.1 403 Forbidden
+PASS RB10b-iv HTTP/1.1 200 OK
+PASS RB11 HTTP/1.1 200 OK
+PASS SC4 HTTP/1.1 200 OK
 PASSED 27
+PASS TV1 HTTP/1.1 401 Unauthorized
+PASS TV2 HTTP/1.1 401 Unauthorized
+PASS TV3 HTTP/1.1 401 Unauthorized
+PASS TV4 HTTP/1.1 401 Unauthorized
+PASS TV5 HTTP/1.1 401 Unauthorized
+PASS TV6 HTTP/1.1 401 Unauthorized
+PASS TV7 HTTP/1.1 401 Unauthorized
+PASS TV8 HTTP/1.1 401 Unauthorized
+PASS TV8-empty HTTP/1.1 401 Unauthorized
+PASS TV9 HTTP/1.1 401 Unauthorized
+PASS TV10 HTTP/1.1 401 Unauthorized
+PASS TV11 HTTP/1.1 401 Unauthorized
+PASS TV11-control HTTP/1.1 200 OK
+PASS TV12 HTTP/1.1 401 Unauthorized
+PASS TV13 HTTP/1.1 401 Unauthorized
+PASS SC1 HTTP/1.1 403 Forbidden
+PASS SC2 HTTP/1.1 200 OK
+PASS SC3 HTTP/1.1 403 Forbidden
+PASS SC3-unknown HTTP/1.1 403 Forbidden
+PASS AD1 HTTP/1.1 200 OK
+PASS RB1 HTTP/1.1 200 OK
+PASS RB2 HTTP/1.1 200 OK
+PASS RB3 HTTP/1.1 200 OK
+PASS RB4 HTTP/1.1 200 OK
+PASS RB5 HTTP/1.1 200 OK
+PASS RB6 HTTP/1.1 200 OK
+PASS RB7 HTTP/1.1 200 OK
+PASS RB7-cancel HTTP/1.1 200 OK
+PASS RB8 HTTP/1.1 200 OK
+PASS RB9 HTTP/1.1 200 OK
+PASS RB9-empty HTTP/1.1 200 OK
+PASS RB9-list HTTP/1.1 200 OK
+PASS RB9-single HTTP/1.1 200 OK
+PASS RB9-joined HTTP/1.1 200 OK
+PASS RB9-prefix HTTP/1.1 200 OK
+PASS RB9-padded HTTP/1.1 200 OK
+PASS RB9-case HTTP/1.1 200 OK
+PASS RB10 HTTP/1.1 200 OK
+PASS RB10-type HTTP/1.1 200 OK
+PASS RB10-missing HTTP/1.1 200 OK
+PASS RB10b-i HTTP/1.1 200 OK
+PASS RB10b-ii HTTP/1.1 200 OK
+PASS RB10b-iii HTTP/1.1 403 Forbidden
+PASS RB10b-iv HTTP/1.1 200 OK
+PASS RB11 HTTP/1.1 200 OK
+PASS SC4 HTTP/1.1 200 OK
 PASSED 46
+PASS discover
+PASS read
+PASS cancel-tool-error
+PASS missing-token
+PASS forbidden
 PASSED client smoke
 ```
 
