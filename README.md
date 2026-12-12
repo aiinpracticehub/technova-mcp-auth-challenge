@@ -94,10 +94,10 @@ python3.12 -m venv .venv
 
 The last line should start with `Successfully installed`. You do this once. `constraints.txt` holds the exact versions this lab was tested with.
 
-Example output (not yet captured from a real run):
+Output recorded from a real run. The line is shortened.
 
 ```text
-Successfully installed ...
+Successfully installed PyJWT-2.10.1 ...
 ```
 
 ## Checkpoint 1: run the starter and look up one order
@@ -124,7 +124,7 @@ macOS:
 .venv/bin/python server/server.py
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 Server ready at http://127.0.0.1:8000/mcp
@@ -152,7 +152,7 @@ macOS:
 .venv/bin/python client/client.py --discover
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT discovered=get_order_status,cancel_order
@@ -178,7 +178,7 @@ macOS:
 .venv/bin/python client/client.py --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=placed order_id=ORD-10042
@@ -212,7 +212,7 @@ macOS:
 .venv/bin/python client/client.py --tool cancel_order --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=tool_error code=cancellation_not_enabled
@@ -252,7 +252,7 @@ macOS:
 .venv/bin/python validator/validate_server.py --checkpoint 1
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 PASS CP1 HTTP/1.1 200 OK tools=['get_order_status', 'cancel_order'] call=HTTP/1.1 200 OK
@@ -612,7 +612,7 @@ macOS:
 .venv/bin/python server/server.py
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 Server ready at http://127.0.0.1:8000/mcp
@@ -636,7 +636,7 @@ macOS:
 .venv/bin/python client/client.py --token-file dana.token --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=forbidden
@@ -662,7 +662,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=placed order_id=ORD-10042
@@ -684,7 +684,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool cancel_order --order-id ORD-10042
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=forbidden
@@ -694,7 +694,7 @@ The client exits with code 4. `tools.read` does not grant `tools.write`.
 
 Look up `ORD-10042` again with the same lookup command.
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=placed order_id=ORD-10042
@@ -720,7 +720,7 @@ macOS:
 .venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10044
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 ERROR kind=tool_error code=cancellation_not_enabled
@@ -742,7 +742,7 @@ macOS:
 .venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
 RESULT status=processing order_id=ORD-10044
@@ -776,11 +776,40 @@ macOS:
 .venv/bin/python validator/validate_client.py
 ```
 
-Example output (not yet captured from a real run):
+Output recorded from a real run:
 
 ```text
+PASS ST1 HTTP/1.1 200 OK
+PASS SC1 HTTP/1.1 403 Forbidden
+PASS SC2 HTTP/1.1 200 OK
+PASS SC3 HTTP/1.1 403 Forbidden
+PASS SC3-unknown HTTP/1.1 403 Forbidden
+PASS AD1 HTTP/1.1 200 OK
 PASSED 6
+PASS TV1 HTTP/1.1 401 Unauthorized
+PASS TV2 HTTP/1.1 401 Unauthorized
+PASS TV3 HTTP/1.1 401 Unauthorized
+PASS TV4 HTTP/1.1 401 Unauthorized
+PASS TV5 HTTP/1.1 401 Unauthorized
+PASS TV6 HTTP/1.1 401 Unauthorized
+PASS TV7 HTTP/1.1 401 Unauthorized
+PASS TV8 HTTP/1.1 401 Unauthorized
+PASS TV8-empty HTTP/1.1 401 Unauthorized
+PASS TV9 HTTP/1.1 401 Unauthorized
+PASS TV10 HTTP/1.1 401 Unauthorized
+PASS TV11 HTTP/1.1 401 Unauthorized
+PASS TV11-control HTTP/1.1 200 OK
+PASS TV12 HTTP/1.1 401 Unauthorized
+PASS TV13 HTTP/1.1 401 Unauthorized
+PASS CP2-valid HTTP/1.1 200 OK
+PASS ST1 HTTP/1.1 200 OK
+PASS AD1 HTTP/1.1 200 OK
 PASSED 18
+PASS discover
+PASS read
+PASS cancel-tool-error
+PASS missing-token
+PASS forbidden
 PASSED client smoke
 ```
 
