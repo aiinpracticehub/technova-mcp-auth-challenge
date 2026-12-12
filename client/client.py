@@ -29,16 +29,30 @@ def emit_discovered(names: list[str]) -> None:
     print("RESULT discovered=" + ",".join(names))
 
 
+_NOT_PLAIN_TEXT = "The token file is not plain text. Write it with the command in the guide."
+
+
 def read_token(path: str) -> str:
     """Return the token stored in path.
 
-    Exit 2 when the file is missing or empty. The message tells you which.
+    Exit 2 when the file is missing, empty, or not plain text. The message
+    tells you which.
     """
     file = Path(path)
     if not file.is_file():
         print("The token file is missing.", file=sys.stderr)
         raise SystemExit(2)
-    token = file.read_text(encoding="utf-8").strip()
+    raw = file.read_bytes()
+    # A UTF-16 file or a NUL is refused before decoding, so those bytes never become a token.
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\x00" in raw:
+        print(_NOT_PLAIN_TEXT, file=sys.stderr)
+        raise SystemExit(2)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        print(_NOT_PLAIN_TEXT, file=sys.stderr)
+        raise SystemExit(2)
+    token = text.strip()
     if not token:
         print("The token file is empty.", file=sys.stderr)
         raise SystemExit(2)

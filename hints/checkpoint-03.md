@@ -4,12 +4,12 @@ Attempt the checkpoint before these hints.
 
 ## Hint 1: conceptual nudge
 
-Scope chooses the tool. It is decided before the tool body runs, and it is independent of which order the caller named.
+A valid token proves who is calling. It does not prove that this caller may use this tool. Dana, Maya, and Sam can all hold a valid token. Only the scope in that token decides the tool.
 
 ## Hint 2: where to investigate
 
-`tool_scopes` in `contract/auth-config.json` maps each tool to one required scope. The 403 form in `CONTRACT.md` names that scope. The three callers in this checkpoint are Dana, outside Customer Support; Alex, a Customer Support Associate; and Sam, a Customer Support Supervisor.
+`check_request` receives `tool`. `SECURITY["tool_scopes"]` maps a tool name to the scope it requires. `refuse_insufficient_scope` builds the 403 challenge. The sections to follow are "How job responsibilities appear in the token" and Bearer challenges in `CONTRACT.md`.
 
 ## Hint 3: implementation technique
 
-After the token is valid, read `params.name`, look up that tool's required scope, and test it against the space-delimited `scope` claim. An absent or empty scope fails this check. Return HTTP 403 `insufficient_scope` without calling the business function. Do not use a role name. Only the token claim grants the tool.
+After the token is valid, and only when `tool` is not `None`, look up the required scope. Treat `scope` as a space-delimited string and compare whole values. `tools.rea` does not grant `tools.read`. An absent or empty scope grants nothing. Unknown values are ignored. If the required scope is missing, return `refuse_insufficient_scope`. Then return `allow`. Use the token claim only. Do not read a role name, the employee file, or the tool arguments.

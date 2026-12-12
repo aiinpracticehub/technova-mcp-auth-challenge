@@ -19,7 +19,7 @@ For the bigger picture and the diagrams, see the [lab page on AI in Practice Hub
 | 3 | Make the server check whether the caller may use a tool. | A valid token does not allow every action. |
 | 4 | Make the server check whether the caller may see a particular order. | Permission to use a tool is not permission to use it on every order. |
 
-This version of the guide covers Checkpoints 1 and 2. Checkpoints 3 and 4 are being written.
+This version of the guide covers Checkpoints 1 to 3. Checkpoint 4 is being written.
 
 ## What is in this folder
 
@@ -568,6 +568,237 @@ You are ready when all of these are true:
 
 `--checkpoint 1` no longer passes. The server now refuses a call that has no token, and that is the correct behavior.
 
+## Checkpoint 3: check the tool permission
+
+Checkpoint 2 accepts any valid token. In this checkpoint you make the server check whether that token may use the requested tool, before the tool runs. A lookup needs `tools.read`. A cancel needs `tools.write`. A caller who has `tools.read` can read any order. Cancellation is still refused. Whose order it is waits until Checkpoint 4.
+
+You change one place: `check_request` in `server/server.py`, after the token is valid and before `allow`. You do not change the client.
+
+### Step 1. Stop the server
+
+Where: Terminal 1.
+
+If the Checkpoint 2 server is still running, click that terminal and press Ctrl+C.
+
+The tokens from Checkpoint 2 last one hour. If they are older than that, mint them again with the same commands: [Maya](#step-2-mint-mayas-token), [Dana](#step-6-see-the-gap), and [Sam](#step-7-cancellation-is-still-off).
+
+### Step 2. Check the tool permission
+
+Where: `server/server.py`, in `check_request`, after the token is valid and before `allow`.
+
+Read [How job responsibilities appear in the token](CONTRACT.md#how-job-responsibilities-appear-in-the-token) and [Bearer challenges](CONTRACT.md#bearer-challenges).
+
+When `tool` is not `None`, look up the required scope in `SECURITY["tool_scopes"]`. The `scope` claim is a space-delimited string. Compare whole values. `tools.rea` does not grant `tools.read`. An absent or empty scope grants nothing, and unknown scope values are ignored. If the required scope is missing, return `refuse_insufficient_scope`. Use the token claim only. Do not use a role name, the employee file, or the tool arguments.
+
+Discovery has no tool name, so `tool` is `None` and this check does not apply.
+
+The hints in `hints/checkpoint-03.md` say where to look. They do not contain the finished lines.
+
+### Step 3. Start the server
+
+Where: Terminal 1.
+
+Start the server the same way as Checkpoint 1.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python server\server.py
+```
+
+macOS:
+
+```bash
+.venv/bin/python server/server.py
+```
+
+Example output (not yet captured from a real run):
+
+```text
+Server ready at http://127.0.0.1:8000/mcp
+```
+
+### Step 4. Dana is refused now
+
+Where: Terminal 2.
+
+Dana is outside Customer Support. Her token is valid, and it has no scope. In Checkpoint 2 she could read `ORD-10042`. That was the gap. This checkpoint closes it.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file dana.token --tool get_order_status --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file dana.token --tool get_order_status --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=forbidden
+```
+
+The client exits with code 4. The token is valid, and the tool permission is missing, so the server answers 403.
+
+### Step 5. Maya reads but cannot cancel
+
+Where: Terminal 2.
+
+Maya is a Customer Support Associate for Northstar. Her token has `tools.read`.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=placed order_id=ORD-10042
+```
+
+The client exits with code 0.
+
+Her cancel uses the same token:
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool cancel_order --order-id ORD-10042
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --tool cancel_order --order-id ORD-10042
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=forbidden
+```
+
+The client exits with code 4. `tools.read` does not grant `tools.write`.
+
+Look up `ORD-10042` again with the same lookup command.
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=placed order_id=ORD-10042
+```
+
+The order is still `placed`. A refused cancel changes nothing.
+
+### Step 6. Sam passes the permission check, and cancellation is still off
+
+Where: Terminal 2.
+
+Sam is a Customer Support Supervisor for Northstar. His token has `tools.read` and `tools.write`, so the permission check lets the cancel through. The server still refuses to cancel.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file sam.token --tool cancel_order --order-id ORD-10044
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file sam.token --tool cancel_order --order-id ORD-10044
+```
+
+Example output (not yet captured from a real run):
+
+```text
+ERROR kind=tool_error code=cancellation_not_enabled
+```
+
+The client exits with code 5.
+
+Maya looks up the same order:
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python client\client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
+```
+
+macOS:
+
+```bash
+.venv/bin/python client/client.py --token-file token.txt --tool get_order_status --order-id ORD-10044
+```
+
+Example output (not yet captured from a real run):
+
+```text
+RESULT status=processing order_id=ORD-10044
+```
+
+The client exits with code 0. `ORD-10044` is still `processing`.
+
+### Step 7. See the gap
+
+Where: Terminal 2, from the lookup you just ran.
+
+Maya works for Northstar, and `ORD-10044` belongs to Harbor. She just read it. `tools.read` allows any order. Checkpoint 4 closes this.
+
+### Step 8. Run the validator
+
+Where: Terminal 2. The server must still be running in Terminal 1.
+
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python validator\validate_server.py --checkpoint 3
+.\.venv\Scripts\python validator\validate_server.py --checkpoint 2
+.\.venv\Scripts\python validator\validate_client.py
+```
+
+macOS:
+
+```bash
+.venv/bin/python validator/validate_server.py --checkpoint 3
+.venv/bin/python validator/validate_server.py --checkpoint 2
+.venv/bin/python validator/validate_client.py
+```
+
+Example output (not yet captured from a real run):
+
+```text
+PASSED 6
+PASSED 18
+PASSED client smoke
+```
+
+`--checkpoint 3` proves that scope decides each tool, that a 403 takes precedence over any order-level result in the covered cases, and that cancellation is still switched off. It does not prove that customers are enforced. Whether the lookup ran is established by source review, not by the validator. `check_request` runs in the gate, before the request reaches the tool, so a 403 there means the lookup did not run.
+
+`--checkpoint 2` still passes all 18 cases, with ST1 included. `validate_client.py` still passes. The client check grades the client against a fixture. It does not prove that the server is correct.
+
+### Step 9. Ready for Checkpoint 4
+
+You are ready when all of these are true:
+
+- Dana's lookup of `ORD-10042` prints `ERROR kind=forbidden` and exits with code 4.
+- Maya's lookup of `ORD-10042` prints `RESULT status=placed order_id=ORD-10042`, her cancel is forbidden, and the order is still `placed`.
+- Sam's cancel of `ORD-10044` is `cancellation_not_enabled`, and Maya's lookup shows `processing`.
+- `--checkpoint 3` passes all 6 cases, `--checkpoint 2` still passes all 18, and `validate_client.py` passes.
+
+Maya can still read Harbor's order. That is the next gap.
+
 ## If something goes wrong
 
 | What you see | Likely cause | What to do |
@@ -580,6 +811,7 @@ You are ready when all of these are true:
 | The server prints that no public key exists yet | A token has not been minted on this machine | Mint a token, then start the server again. |
 | The client prints `ERROR kind=unauthorized` for a token you minted earlier | The token lasted one hour and has expired | Mint a new token and run the command again. |
 | `token.txt` or a `.token` file shows up as a new file | Git ignores these files | They stay on this machine. |
+| The client prints that the token file is not plain text | The file is UTF-16 or is not UTF-8 text | Write it again with the mint command in Checkpoint 2. That command writes plain text. |
 
 ## Protocol and versions
 

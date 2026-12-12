@@ -19,7 +19,7 @@ import uvicorn
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel, ConfigDict, Field
-from starlette.applications import Starlette
+from starlette.types import ASGIApp
 
 from gate import (
     SECURITY,
@@ -130,12 +130,13 @@ def check_request(authorization: str | None, tool: str | None) -> Any:
     No Authorization header is a missing credential. A bad Bearer credential,
     or a token for which verify_token raises jwt.PyJWTError, is an invalid
     token. Catch jwt.PyJWTError only. Return allow, refuse_missing_token, or
-    refuse_invalid_token.
+    refuse_invalid_token. Checkpoint 3 adds the tool permission decision here,
+    using tool.
     """
     raise NotImplementedError("Checkpoint 2")
 
 
-def build_app() -> Starlette:
+def build_app() -> ASGIApp:
     # A later slice checks the token here, when a request arrives.
     return mcp.streamable_http_app(
         streamable_http_path="/mcp",
