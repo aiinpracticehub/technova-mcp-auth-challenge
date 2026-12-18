@@ -17,7 +17,7 @@ For the bigger picture and the diagrams, see the [lab page on AI in Practice Hub
 | 1 | Run the provided server and client. Look up one order. | How a client calls a tool on an MCP server, and what comes back. |
 | 2 | Make the client send a token. Make the server check it. | Sending a token and checking a token are two separate jobs. |
 | 3 | Make the server check whether the caller may use a tool. | A valid token does not allow every action. |
-| 4 | Make the server check whether the caller may see a particular order. | Permission to use a tool is not permission to use it on every order. |
+| 4 | Make the server check whether the caller may access a particular order. | Permission to use a tool is not permission to use it on every order. |
 
 This version of the guide covers Checkpoints 1 to 4.
 
@@ -345,7 +345,7 @@ macOS:
 .venv/bin/python minter/mint_token.py > token.txt
 ```
 
-The command prints the token into the file. Do not print the file, and do not commit it.
+The command prints the token into the file. Do not print the file, and do not commit it. To look inside a token, decode it locally with your JWT library or an offline decoder. Treat an access token as a credential, like a password. Never paste a test or production access token into a website.
 
 Three things just happened:
 
