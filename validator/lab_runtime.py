@@ -235,8 +235,13 @@ async def mcp_operation(token: str | None, *, tool: str | None, arguments: dict[
         entered = await client.__aenter__()
         try:
             if tool is None:
-                listed = await entered.list_tools()
-                body = _dump_result(listed)
+                try:
+                    listed = await entered.list_tools()
+                except MCPError as exc:
+                    # A refused list is graded on its HTTP status, as a refused call is.
+                    mcp_error = {"code": exc.code, "message": exc.message}
+                else:
+                    body = _dump_result(listed)
             else:
                 try:
                     result = await entered.call_tool(tool, arguments or {})

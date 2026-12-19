@@ -27,6 +27,23 @@
     }
   },
   {
+    "id": "TV1-list",
+    "order": 11,
+    "checkpoints": [
+      2,
+      3,
+      4
+    ],
+    "all": true,
+    "method": "tools/list",
+    "token": null,
+    "expect": {
+      "http": 401,
+      "www": "missing_credentials"
+    },
+    "summary": "tools/list with no token is refused, as every request is from Checkpoint 2 on."
+  },
+  {
     "id": "TV2",
     "order": 20,
     "checkpoints": [
