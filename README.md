@@ -8,6 +8,8 @@ That server is in this repository, and it works. It also has a problem: it answe
 
 You do not build the client or the server. Both are provided. You do not build a login system either. Signing in and issuing tokens are outside this lab. There is also no AI model in the lab. A small command-line client plays the assistant's part, so every run gives the same result.
 
+Everything in this lab runs on your own computer. The tokens and keys it creates are test credentials for this lab only. Do not use them, or this server, in production.
+
 For the bigger picture and the diagrams, see the [lab page on AI in Practice Hub](https://aiinpracticehub.com/labs/mcp-authorization/).
 
 ## What you will do
