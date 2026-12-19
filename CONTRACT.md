@@ -196,12 +196,12 @@ TV means token validation. SC means scope. RB means customer and business rules.
 | Run | Cases |
 |---|---|
 | Checkpoint 1 | Connectivity, `tools/list`, one successful `tools/call`, no auth |
-| Checkpoint 2 | TV1 to TV13, including an empty `sub`, the immediate-expiry boundary and its future-expiry control, authenticated discovery AD1, one valid token, and ST1 |
-| Checkpoint 3 | AD1, SC1, SC2, SC3, SC3-unknown, and ST1 |
-| Checkpoint 4 | AD1, RB1 to RB10, RB7-cancel, the RB9 near-miss cases, RB10-type, RB10-missing, RB10b-i through RB10b-iv, RB11, SC4, and the side-effect reads |
-| `--all` | The TV, SC, and RB matrix, including AD1, SC3-unknown, RB10-type, RB10-missing, and RB10b. Not Checkpoint 1's unauthenticated success, and not ST1 |
+| Checkpoint 2 | TV1 to TV13, including TV1-list, an empty `sub`, the immediate-expiry boundary and its future-expiry control, authenticated discovery AD1, one valid token, and ST1 |
+| Checkpoint 3 | TV1-list, AD1, SC1, SC2, SC3, SC3-unknown, and ST1 |
+| Checkpoint 4 | TV1-list, AD1, RB1 to RB10, RB7-cancel, the RB9 near-miss cases, RB10-type, RB10-missing, RB10b-i through RB10b-iv, RB11, SC4, and the side-effect reads |
+| `--all` | The TV, SC, and RB matrix, including TV1-list, AD1, SC3-unknown, RB10-type, RB10-missing, and RB10b. Not Checkpoint 1's unauthenticated success, and not ST1 |
 
-AD1 grades authenticated `tools/list`: both tools, the published input schema, and each success output schema, including `pattern` as well as type, enum, and format. RB10 grades a badly formatted `order_id`. RB10-type grades an integer `order_id`, and RB10-missing grades a missing `order_id`. Those three use the same `invalid_arguments` forms and leave the order unchanged.
+TV1-list grades `tools/list` with no `Authorization` header: HTTP 401 and the challenge for a missing credential, as for any other request. AD1 grades authenticated `tools/list`: both tools, the published input schema, and each success output schema, including `pattern` as well as type, enum, and format. RB10 grades a badly formatted `order_id`. RB10-type grades an integer `order_id`, and RB10-missing grades a missing `order_id`. Those three use the same `invalid_arguments` forms and leave the order unchanged.
 
 RB10b is graded:
 
@@ -216,7 +216,7 @@ RB10b is graded:
 | `--checkpoint 2` | Every token case is accepted or refused by the contract's rules. A valid token reads an order. Cancellation is still switched off and ST1's order is unchanged. | That tool permissions or customers are enforced |
 | `--checkpoint 3` | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still switched off. | That customers are enforced. Whether the lookup ran is established by source review, not by the validator. |
 | `--checkpoint 4` | Customer matching on the covered cases, the fixed `order_not_found` response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. Run `--all` for that. It does not prove every possible claim. |
-| `--all` | The finished server meets the whole contract: 46 cases | That cancellation stayed off before Checkpoint 4 (ST1 is not in it). Timing, logs, and headers. That the reader wrote every part: much of it is provided. |
+| `--all` | The finished server meets the contract on all 47 covered cases | That cancellation stayed off before Checkpoint 4 (ST1 is not in it). Timing, logs, and headers. That the reader wrote every part: much of it is provided. |
 | Client checks | The client sends the token on every request and reports each outcome correctly | That the server is correct. The client is graded against a fixture. |
 | Grader self-test | The `order_not_found` comparison rejects each kind of leak in the fixed response | Anything about a server |
 | Harness, broken copies | Each new case catches the mistake it was written for | That no other mistake exists |

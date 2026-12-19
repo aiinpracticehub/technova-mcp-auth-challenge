@@ -273,7 +273,7 @@ Each later run has a limit too:
 | Checkpoint 2 | Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged. | That tool permissions or customers are enforced |
 | Checkpoint 3 | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off. | That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run. |
 | Checkpoint 4 | Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. It does not cover every possible customer claim. |
-| Full run (`--all`) | The finished server meets the whole contract, 46 cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
+| Full run (`--all`) | The finished server meets the contract on all 47 covered cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
 
 The first word of the output tells you where you are:
 
@@ -526,6 +526,7 @@ Output recorded from a real run:
 
 ```text
 PASS TV1 HTTP/1.1 401 Unauthorized
+PASS TV1-list HTTP/1.1 401 Unauthorized
 PASS TV2 HTTP/1.1 401 Unauthorized
 PASS TV3 HTTP/1.1 401 Unauthorized
 PASS TV4 HTTP/1.1 401 Unauthorized
@@ -543,7 +544,7 @@ PASS TV13 HTTP/1.1 401 Unauthorized
 PASS CP2-valid HTTP/1.1 200 OK
 PASS ST1 HTTP/1.1 200 OK
 PASS AD1 HTTP/1.1 200 OK
-PASSED 18
+PASSED 19
 PASS discover
 PASS read
 PASS cancel-tool-error
@@ -564,7 +565,7 @@ You are ready when all of these are true:
 - A lookup with no token prints `ERROR kind=unauthorized` and exits with code 3.
 - Dana can still read `ORD-10042`. You can say why that is a gap.
 - Sam's cancel of `ORD-10044` is refused, and the order is still `processing`.
-- `--checkpoint 2` passes all 18 cases, and `validate_client.py` passes.
+- `--checkpoint 2` passes all 19 cases, and `validate_client.py` passes.
 
 `--checkpoint 1` no longer passes. The server now refuses a call that has no token, and that is the correct behavior.
 
@@ -779,14 +780,16 @@ macOS:
 Output recorded from a real run:
 
 ```text
+PASS TV1-list HTTP/1.1 401 Unauthorized
 PASS ST1 HTTP/1.1 200 OK
 PASS SC1 HTTP/1.1 403 Forbidden
 PASS SC2 HTTP/1.1 200 OK
 PASS SC3 HTTP/1.1 403 Forbidden
 PASS SC3-unknown HTTP/1.1 403 Forbidden
 PASS AD1 HTTP/1.1 200 OK
-PASSED 6
+PASSED 7
 PASS TV1 HTTP/1.1 401 Unauthorized
+PASS TV1-list HTTP/1.1 401 Unauthorized
 PASS TV2 HTTP/1.1 401 Unauthorized
 PASS TV3 HTTP/1.1 401 Unauthorized
 PASS TV4 HTTP/1.1 401 Unauthorized
@@ -804,7 +807,7 @@ PASS TV13 HTTP/1.1 401 Unauthorized
 PASS CP2-valid HTTP/1.1 200 OK
 PASS ST1 HTTP/1.1 200 OK
 PASS AD1 HTTP/1.1 200 OK
-PASSED 18
+PASSED 19
 PASS discover
 PASS read
 PASS cancel-tool-error
@@ -815,7 +818,7 @@ PASSED client smoke
 
 `--checkpoint 3` proves that scope decides each tool, that a 403 takes precedence over any order-level result in the covered cases, and that cancellation is still switched off. It does not prove that customers are enforced. Whether the lookup ran is established by source review, not by the validator. `check_request` runs in the gate, before the request reaches the tool, so a 403 there means the lookup did not run.
 
-`--checkpoint 2` still passes all 18 cases, with ST1 included. `validate_client.py` still passes. The client check grades the client against a fixture. It does not prove that the server is correct.
+`--checkpoint 2` still passes all 19 cases, with ST1 included. `validate_client.py` still passes. The client check grades the client against a fixture. It does not prove that the server is correct.
 
 ### Step 9. Ready for Checkpoint 4
 
@@ -824,7 +827,7 @@ You are ready when all of these are true:
 - Dana's lookup of `ORD-10042` prints `ERROR kind=forbidden` and exits with code 4.
 - Maya's lookup of `ORD-10042` prints `RESULT status=placed order_id=ORD-10042`, her cancel is forbidden, and the order is still `placed`.
 - Sam's cancel of `ORD-10044` is `cancellation_not_enabled`, and Maya's lookup shows `processing`.
-- `--checkpoint 3` passes all 6 cases, `--checkpoint 2` still passes all 18, and `validate_client.py` passes.
+- `--checkpoint 3` passes all 7 cases, `--checkpoint 2` still passes all 19, and `validate_client.py` passes.
 
 Maya can still read Harbor's order. That is the next gap.
 
@@ -1118,6 +1121,7 @@ macOS:
 Output recorded from a real run:
 
 ```text
+PASS TV1-list HTTP/1.1 401 Unauthorized
 PASS AD1 HTTP/1.1 200 OK
 PASS RB1 HTTP/1.1 200 OK
 PASS RB2 HTTP/1.1 200 OK
@@ -1145,8 +1149,9 @@ PASS RB10b-iii HTTP/1.1 403 Forbidden
 PASS RB10b-iv HTTP/1.1 200 OK
 PASS RB11 HTTP/1.1 200 OK
 PASS SC4 HTTP/1.1 200 OK
-PASSED 27
+PASSED 28
 PASS TV1 HTTP/1.1 401 Unauthorized
+PASS TV1-list HTTP/1.1 401 Unauthorized
 PASS TV2 HTTP/1.1 401 Unauthorized
 PASS TV3 HTTP/1.1 401 Unauthorized
 PASS TV4 HTTP/1.1 401 Unauthorized
@@ -1192,7 +1197,7 @@ PASS RB10b-iii HTTP/1.1 403 Forbidden
 PASS RB10b-iv HTTP/1.1 200 OK
 PASS RB11 HTTP/1.1 200 OK
 PASS SC4 HTTP/1.1 200 OK
-PASSED 46
+PASSED 47
 PASS discover
 PASS read
 PASS cancel-tool-error
@@ -1203,7 +1208,7 @@ PASSED client smoke
 
 `--checkpoint 4` proves customer matching on the covered cases, the fixed `order_not_found` response, the cancellation rule after the customer check, argument tampering, and one correct cancellation. It does not prove that the token checks of run 2 still hold. Run `--all` for that. It does not prove every possible claim. Exact matching on inputs the cases do not cover is a source-review claim.
 
-`--all` proves that the finished server meets the whole contract, 46 cases. It does not prove that cancellation stayed off before Checkpoint 4. It does not prove timing, logs, or headers, and it does not prove that you wrote every part. Much of the server is provided.
+`--all` proves that the finished server meets the contract on all 47 covered cases. It does not prove that cancellation stayed off before Checkpoint 4. It does not prove timing, logs, or headers, and it does not prove that you wrote every part. Much of the server is provided.
 
 `--checkpoint 2` and `--checkpoint 3` now fail ST1 alone, by design. On the finished server, Sam's cancel of `ORD-10044` is `order_not_found`, because that order belongs to another customer. Those runs expect `cancellation_not_enabled`.
 
@@ -1215,7 +1220,7 @@ You are done when all of these are true:
 - Priya reads `ORD-10044`.
 - Sam's cancel of Harbor's delivered order is `order_not_found`, and his cancel of Northstar's cancelled order is `not_cancellable`.
 - Sam's cancel of `ORD-10042` succeeds, and Maya then sees `cancelled`.
-- `--checkpoint 4` passes 27 cases, `--all` passes 46, and `validate_client.py` passes.
+- `--checkpoint 4` passes 28 cases, `--all` passes 47, and `validate_client.py` passes.
 
 The five checks the server makes, in order, and where each one runs:
 
