@@ -267,13 +267,13 @@ PASS CP1 HTTP/1.1 200 OK tools=['get_order_status', 'cancel_order'] call=HTTP/1.
 
 Each later run has a limit too:
 
-| Pass | What it establishes | What it does not establish |
+| Validator run | What it establishes | What it does not establish |
 |---|---|---|
-| `--checkpoint 1` | The server lists both tools and completes one lookup with no token | Anything about security, and nothing about cancellation |
-| `--checkpoint 2` | Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged. | That tool permissions or customers are enforced |
-| `--checkpoint 3` | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off. | That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run. |
-| `--checkpoint 4` | Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. It does not cover every possible customer claim. |
-| `--all` | The finished server meets the whole contract, 46 cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
+| Checkpoint 1 | The server lists both tools and completes one lookup with no token | Anything about security, and nothing about cancellation |
+| Checkpoint 2 | Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged. | That tool permissions or customers are enforced |
+| Checkpoint 3 | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off. | That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run. |
+| Checkpoint 4 | Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. It does not cover every possible customer claim. |
+| Full run (`--all`) | The finished server meets the whole contract, 46 cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
 
 The first word of the output tells you where you are:
 
@@ -1217,12 +1217,15 @@ You are done when all of these are true:
 - Sam's cancel of `ORD-10042` succeeds, and Maya then sees `cancelled`.
 - `--checkpoint 4` passes 27 cases, `--all` passes 46, and `validate_client.py` passes.
 
-The four checks, and where each one runs:
+The five checks the server makes, in order, and where each one runs:
 
-1. A token was sent, and it is valid. `check_request` runs in the gate, before the tool.
-2. The token's scope allows this tool. That check is in the same function, still before the tool.
-3. The order belongs to the token's customer. That check is in the tool, after `load_order`.
-4. A cancel is allowed for this status. `apply_cancellation` runs only after the customer check.
+1. A token was sent, and it is valid. `check_request` runs in the gate, before the tool. You wrote this check.
+2. The token's scope allows this tool. That check is in the same function, still before the tool. You wrote this check.
+3. The order exists. `load_order` runs first in the tool. The starter provides it.
+4. The order belongs to the token's customer. That check is in the tool, after `load_order`. You wrote this check.
+5. A cancel is allowed for this status. `apply_cancellation` runs only after the customer check. The starter provides it.
+
+You wrote four pieces: the client sends the token, and the server makes checks 1, 2 and 4.
 
 For what to read next, see [Going further](#going-further) and the references below.
 
@@ -1255,7 +1258,7 @@ For what to read next, see [Going further](#going-further) and the references be
 
 ## Going further
 
-The four checks in this lab are the ones the contract requires for these two tools. [`CONTRACT.md`](CONTRACT.md) is the rule you can verify the server against. The references below are the specifications those rules come from. The [lab page](https://aiinpracticehub.com/labs/mcp-authorization/) has the bigger picture.
+The five checks in this lab are the ones the contract requires for these two tools. [`CONTRACT.md`](CONTRACT.md) is the rule you can verify the server against. The references below are the specifications those rules come from. The [lab page](https://aiinpracticehub.com/labs/mcp-authorization/) has the bigger picture.
 
 ## References
 
