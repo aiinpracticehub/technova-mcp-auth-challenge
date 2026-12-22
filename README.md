@@ -2,15 +2,13 @@
 
 AI in Practice Hub.
 
-TechNova is an online retailer that sells to business customers. Northstar Office Supply and Harbor Hardware are two of them. Its Customer Support team uses an AI-powered Order Assistant to check the status of customer orders and to handle cancellation requests. The assistant does not read the order data itself. It asks a server for it. It does that with MCP (Model Context Protocol), the standard way for an AI assistant to call tools on a server.
+TechNova sells to business customers, such as Northstar Office Supply and Harbor Hardware. Its Customer Support team uses an AI-powered Order Assistant to look up and cancel their orders. The assistant calls tools on a server through MCP (Model Context Protocol). That server is in this repository. It works, and it answers anyone who asks. In this lab you add the checks that decide who is calling, which tools they may use, and which customer's orders they may access.
 
-That server is in this repository, and it works. It also has a problem: it answers anyone who asks. In this lab you fix that. You add the checks that decide who is calling and what they are allowed to do.
-
-You do not build the client or the server. Both are provided. You do not build a login system either. Signing in and issuing tokens are outside this lab. There is also no AI model in the lab. A small command-line client plays the assistant's part, so every run gives the same result.
+The client and the server are provided, and you change selected parts of them. Employee sign-in and the issuing of tokens are outside this lab. A provided script creates test tokens. There is no AI model either. A small command-line client plays the assistant's part, so every run gives the same result.
 
 Everything in this lab runs on your own computer. The tokens and keys it creates are test credentials for this lab only. Do not use them, or this server, in production.
 
-For the bigger picture and the diagrams, see the [lab page on AI in Practice Hub](https://aiinpracticehub.com/labs/mcp-authorization/).
+For the business rules, the diagrams and the concepts, see the [lab page on AI in Practice Hub](https://aiinpracticehub.com/labs/mcp-authorization/).
 
 ## What you will do
 
@@ -269,13 +267,21 @@ PASS CP1 HTTP/1.1 200 OK tools=['get_order_status', 'cancel_order'] call=HTTP/1.
 
 Each later run has a limit too:
 
-| Validator run | What it establishes | What it does not establish |
-|---|---|---|
-| Checkpoint 1 | The server lists both tools and completes one lookup with no token | Anything about security, and nothing about cancellation |
-| Checkpoint 2 | Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged. | That tool permissions or customers are enforced |
-| Checkpoint 3 | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off. | That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run. |
-| Checkpoint 4 | Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. It does not cover every possible customer claim. |
-| Full run (`--all`) | The finished server meets the contract on all 47 covered cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
+- `--checkpoint 1`
+  - **Establishes:** The server lists both tools and completes one lookup with no token
+  - **Does not establish:** Anything about security, and nothing about cancellation
+- `--checkpoint 2`
+  - **Establishes:** Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged.
+  - **Does not establish:** That tool permissions or customers are enforced
+- `--checkpoint 3`
+  - **Establishes:** Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off.
+  - **Does not establish:** That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run.
+- `--checkpoint 4`
+  - **Establishes:** Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation
+  - **Does not establish:** That the token checks of run 2 still hold. It does not cover every possible customer claim.
+- `--all`
+  - **Establishes:** The finished server meets the contract on all 47 covered cases
+  - **Does not establish:** That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided.
 
 The first word of the output tells you where you are:
 
@@ -333,7 +339,22 @@ If the Checkpoint 1 server is still running, click that terminal and press Ctrl+
 
 Where: Terminal 2, in the repository folder.
 
-Maya is the Customer Support Associate whose customer is Northstar. This command creates a test token for her and writes it to `token.txt`.
+A token in this lab is a signed JSON Web Token (JWT). It carries claims, which are named values about the caller.
+
+| Claim | What it holds | Where the server uses it |
+|---|---|---|
+| `iss` | Who issued the token | Checkpoint 2 |
+| `aud` | Which server the token is for | Checkpoint 2 |
+| `sub` | The employee's ID | Checkpoint 2. A cancellation in Checkpoint 4 also records it |
+| `iat`, `exp` | When the token was issued, and when it expires | Checkpoint 2 |
+| `scope` | The employee's tool permissions | Checkpoint 3. Checkpoint 2 refuses a `scope` only when it is present and is not a string. A token with no `scope` passes token validation and grants no tool permission |
+| `customer_id` | The employee's assigned customer | Checkpoint 4 |
+
+A signed JWT is readable. It is not encrypted. The signature lets the server confirm two things. The token was signed with the lab's test signing key, and nothing in it has changed since. The token generator keeps that private signing key. The server needs only the matching public key, `contract/public_key.pem`.
+
+You mint a token in this step and write its validation in Step 4. For the three parts of a JWT and a decoded example, see [Understanding the JWT](https://aiinpracticehub.com/labs/mcp-authorization/#understanding-the-jwt) on the lab page.
+
+Maya is the Customer Support Associate whose customer is Northstar. This command creates a test token for her and writes it to `token.txt`. It uses the token generator's defaults: `sub` `emp-100`, `scope` `tools.read` and `customer_id` `northstar`.
 
 Windows (PowerShell):
 
@@ -451,7 +472,7 @@ The client exits with code 3. No token was sent, so the server refused the call.
 
 Where: Terminal 2.
 
-Dana is outside Customer Support. She has no tool permission. Mint a token for her. The empty `--scope=` and `--customer-id=` are intentional.
+Dana is outside Customer Support. She has no tool permission. Mint a token for her. The empty `--scope=` and `--customer-id=` are intentional. Her token carries `sub` `emp-001`, an empty `scope` and an empty `customer_id`.
 
 Windows (PowerShell):
 
@@ -479,7 +500,7 @@ Dana's token is valid, and this checkpoint does not check tool permission yet, s
 
 Where: Terminal 2.
 
-Sam is a Customer Support Supervisor for Northstar. He may cancel orders later in the lab. He may not cancel one yet.
+Sam is a Customer Support Supervisor for Northstar. He may cancel orders later in the lab. He may not cancel one yet. His token carries `sub` `emp-200` and `scope` `tools.read tools.write`. The command leaves out `--customer-id`, so the default `northstar` applies.
 
 Windows (PowerShell):
 
@@ -524,7 +545,15 @@ macOS:
 .venv/bin/python validator/validate_client.py
 ```
 
-Output recorded from a real run:
+Look for the following pass summaries. Each is the last line of one run in the recorded output below.
+
+```text
+PASSED 19
+PASSED client smoke
+```
+
+<details>
+<summary>Full output recorded from a real run</summary>
 
 ```text
 PASS TV1 HTTP/1.1 401 Unauthorized
@@ -554,6 +583,10 @@ PASS missing-token
 PASS forbidden
 PASSED client smoke
 ```
+
+</details>
+
+Each `PASS` line is one case. TV means token validation, SC means scope, RB means customer and business rules, AD means authenticated discovery, ST means the stage check that cancellation is still off, and CP marks a checkpoint's plain success case. [`validator/test_cases/README.md`](validator/test_cases/README.md#case-reference) says in one line what each case sends and what it expects.
 
 `--checkpoint 2` proves that every token case is accepted or refused by the contract's rules, that a valid token reads an order, and that cancellation is still switched off and ST1's order is unchanged. It does not prove that tool permissions or customers are enforced.
 
@@ -779,7 +812,16 @@ macOS:
 .venv/bin/python validator/validate_client.py
 ```
 
-Output recorded from a real run:
+Look for the following pass summaries. Each is the last line of one run in the recorded output below.
+
+```text
+PASSED 7
+PASSED 19
+PASSED client smoke
+```
+
+<details>
+<summary>Full output recorded from a real run</summary>
 
 ```text
 PASS TV1-list HTTP/1.1 401 Unauthorized
@@ -817,6 +859,8 @@ PASS missing-token
 PASS forbidden
 PASSED client smoke
 ```
+
+</details>
 
 `--checkpoint 3` proves that scope decides each tool, that a 403 takes precedence over any order-level result in the covered cases, and that cancellation is still switched off. It does not prove that customers are enforced. Whether the lookup ran is established by source review, not by the validator. `check_request` runs in the gate, before the request reaches the tool, so a 403 there means the lookup did not run.
 
@@ -875,7 +919,7 @@ macOS:
 .venv/bin/python minter/mint_token.py --sub emp-200 --scope "tools.read tools.write" > sam.token
 ```
 
-Priya is new. She is a Customer Support Associate for Harbor. Mint her token into `priya.token`.
+Priya is new. She is a Customer Support Associate for Harbor. Mint her token into `priya.token`. Her token carries `sub` `emp-101` and `customer_id` `harbor`. The command leaves out `--scope`, so the default `tools.read` applies.
 
 Windows (PowerShell):
 
@@ -891,11 +935,24 @@ macOS:
 
 Do not print these files, and do not commit them.
 
+These are the four test tokens in this lab.
+
+| File | Employee | `sub` | `scope` | `customer_id` |
+|---|---|---|---|---|
+| `token.txt` | Maya | `emp-100` | `tools.read` | `northstar` |
+| `dana.token` | Dana | `emp-001` | empty | empty |
+| `sam.token` | Sam | `emp-200` | `tools.read tools.write` | `northstar` |
+| `priya.token` | Priya | `emp-101` | `tools.read` | `harbor` |
+
+Every token also carries `iss`, `aud`, `iat` and `exp`. The token generator sets them the same way each time.
+
 ### Step 2. Write customer_matches
 
 Where: `server/server.py`, the `customer_matches` stub.
 
 Read the matching rules in [`CONTRACT.md`](CONTRACT.md#jwt). The claim is used only when it is a non-empty string, and it is compared to the stored `customer_id` character for character. Do not trim, change case, normalize, coerce, or split. A missing or non-string claim, or claims of `None`, is `False`. Use the claims and the stored order only.
+
+`customer_id` is not required for token validation. A missing or unusable `customer_id` does not by itself make a token invalid. After the token and tool permission checks pass, if the tool receives a valid order ID and finds that order, `customer_matches` returns `False` when the claim is missing or unusable. The caller receives the fixed `order_not_found` answer. Validator case RB8 covers a missing claim.
 
 ### Step 3. Place it in get_order_status
 
@@ -1120,7 +1177,16 @@ macOS:
 .venv/bin/python validator/validate_client.py
 ```
 
-Output recorded from a real run:
+Look for the following pass summaries. Each is the last line of one run in the recorded output below.
+
+```text
+PASSED 28
+PASSED 47
+PASSED client smoke
+```
+
+<details>
+<summary>Full output recorded from a real run</summary>
 
 ```text
 PASS TV1-list HTTP/1.1 401 Unauthorized
@@ -1208,6 +1274,8 @@ PASS forbidden
 PASSED client smoke
 ```
 
+</details>
+
 `--checkpoint 4` proves customer matching on the covered cases, the fixed `order_not_found` response, the cancellation rule after the customer check, argument tampering, and one correct cancellation. It does not prove that the token checks of run 2 still hold. Run `--all` for that. It does not prove every possible claim. Exact matching on inputs the cases do not cover is a source-review claim.
 
 `--all` proves that the finished server meets the contract on all 47 covered cases. It does not prove that cancellation stayed off before Checkpoint 4. It does not prove timing, logs, or headers, and it does not prove that you wrote every part. Much of the server is provided.
@@ -1232,7 +1300,7 @@ The five checks the server makes, in order, and where each one runs:
 4. The order belongs to the token's customer. That check is in the tool, after `load_order`. You wrote this check.
 5. A cancel is allowed for this status. `apply_cancellation` runs only after the customer check. The starter provides it.
 
-You wrote four pieces: the client sends the token, and the server makes checks 1, 2 and 4.
+You wrote four pieces: the client sends the token, and the server makes checks 1, 2 and 4. Check 1 is authentication. Checks 2 and 4 are authorization: tool-level and order-level.
 
 For what to read next, see [Going further](#going-further) and the references below.
 
