@@ -267,13 +267,21 @@ PASS CP1 HTTP/1.1 200 OK tools=['get_order_status', 'cancel_order'] call=HTTP/1.
 
 Each later run has a limit too:
 
-| Validator run | What it establishes | What it does not establish |
-|---|---|---|
-| Checkpoint 1 | The server lists both tools and completes one lookup with no token | Anything about security, and nothing about cancellation |
-| Checkpoint 2 | Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged. | That tool permissions or customers are enforced |
-| Checkpoint 3 | Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off. | That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run. |
-| Checkpoint 4 | Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation | That the token checks of run 2 still hold. It does not cover every possible customer claim. |
-| Full run (`--all`) | The finished server meets the contract on all 47 covered cases | That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided. |
+- `--checkpoint 1`
+  - **Establishes:** The server lists both tools and completes one lookup with no token
+  - **Does not establish:** Anything about security, and nothing about cancellation
+- `--checkpoint 2`
+  - **Establishes:** Every token case is accepted or refused by the contract. A valid token reads an order. Cancellation is still off, and the stage-check order is unchanged.
+  - **Does not establish:** That tool permissions or customers are enforced
+- `--checkpoint 3`
+  - **Establishes:** Scope decides each tool. A 403 takes precedence over any order-level result in the covered cases. Cancellation is still off.
+  - **Does not establish:** That customers are enforced. Whether the lookup ran is established by reading the server code, not by this run.
+- `--checkpoint 4`
+  - **Establishes:** Customer matching on the covered cases, the fixed not-found response, the cancellation rule after the customer check, argument tampering, and one correct cancellation
+  - **Does not establish:** That the token checks of run 2 still hold. It does not cover every possible customer claim.
+- `--all`
+  - **Establishes:** The finished server meets the contract on all 47 covered cases
+  - **Does not establish:** That cancellation stayed off before Checkpoint 4. Timing, logs, and headers. That you wrote every part: much of the server is provided.
 
 The first word of the output tells you where you are:
 
